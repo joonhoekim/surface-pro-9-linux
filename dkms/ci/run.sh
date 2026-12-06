@@ -11,7 +11,7 @@
 #   3. build the packages from the listed targets' trees (Debian: ubuntu:24.04; Arch: archlinux);
 #   4. for every target (listed and candidate): download linux-surface's header and kernel packages
 #      of that release and run ci/container-test.sh in a fresh container, with the packages for
-#      listed targets and with dkms by hand for candidates.
+#      listed targets and with dkms by hand for candidates (skipped when step 2 failed for them).
 # Results: OUTDIR/packages/ (the .deb or .pkg.tar.zst files), OUTDIR/candidates.tsv (lines to add to
 # targets.tsv once reviewed), OUTDIR/log/. Exit status 1 when anything failed.
 #
@@ -55,7 +55,8 @@ if [ -n "$candidates" ]; then
 		gen tree --out "$OUT/trees/all/sp9-bt" --package bluetooth --version "$version" $listed $candidates; then
 		:
 	else
-		echo "::error::the DKMS sources cannot be generated for $candidates (see above)"; fail=1
+		echo "::error::the DKMS sources cannot be generated for $candidates (see above); their container tests are skipped"; fail=1
+		candidates=
 	fi
 fi
 echo "::endgroup::"
