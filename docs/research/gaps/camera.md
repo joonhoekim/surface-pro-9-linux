@@ -449,7 +449,7 @@ absolute deviation of a high-pass in flat areas, divided by the brightness.
   Applications that go through PipeWire show it upright (CAM-1). #2227 adds the flips.
 - Front: the sensor's native output (no flip) is the Windows image upside down. The ov5693 initial register table sets the mirror bits
   and the `HFLIP` control clears them, so its polarity is inverted. A patch on the list fixes this (Jakob Berg Jespersen, "Surface Pro 7+
-  camera flip fixes" v2 2/2); it is patch 0034 here and has not been tested on this device yet.
+  camera flip fixes" v2 2/2); it is patch 0034 here (tested in 6.7).
 - On the ov5693, flipping one axis only changes the Bayer order (measured: in the raw means the G positions trade places with the R and
   B positions), while the driver always reports `SBGGR10`, so the image turns magenta. Flipping both axes keeps the order.
 
