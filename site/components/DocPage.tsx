@@ -2,55 +2,87 @@
 // Copyright (C) 2026 Joonhoe Kim
 import Link from "next/link";
 import DocsSidebar from "./DocsSidebar";
+import SiteHeader, { type OtherLanguage } from "./SiteHeader";
 import { TocAside, TocInline } from "./Toc";
 import PanelToggles from "./PanelToggles";
 import FootnotePopover from "./FootnotePopover";
 import { githubUrl } from "@/lib/config";
-import { neighbours, readDocSource, type DocEntry } from "@/lib/docs";
-import { renderMarkdown } from "@/lib/markdown";
+import { counterpart, isStale, neighbours, type DocEntry } from "@/lib/docs";
+import { LANG_NAME_IN, STRINGS, otherLang, type Lang } from "@/lib/lang";
+import { renderDoc } from "@/lib/markdown";
 
-export async function renderDoc(entry: DocEntry) {
-  return renderMarkdown(readDocSource(entry), entry.file, entry.title);
+/**
+ * Where the header's switch goes from a document: the same document in the other language, and
+ * its headings by place (the two documents' headings correspond one to one, in the same order).
+ */
+async function otherLanguage(entry: DocEntry, headingIds: string[]): Promise<OtherLanguage | undefined> {
+  const other = counterpart(entry);
+  if (!other) return undefined;
+  const theirs = (await renderDoc(other)).headingIds;
+  if (theirs.length !== headingIds.length) {
+    console.warn(`site: ${entry.file} has ${headingIds.length} headings and ${other.file} has ${theirs.length}; the language switch goes to the top of the page`);
+    return { route: other.route };
+  }
+  return { route: other.route, anchors: Object.fromEntries(headingIds.map((id, i) => [id, theirs[i]])) };
 }
 
-export default async function DocPage({ entry }: { entry: DocEntry }) {
-  const doc = await renderDoc(entry);
-  const { prev, next } = neighbours(entry);
+function PagerLink({ doc, lang, rel, dir }: { doc: DocEntry; lang: Lang; rel: "prev" | "next"; dir: string }) {
   return (
-    <div className="docs-layout">
-      <DocsSidebar current={entry.route} />
-      <main id="main" className="doc-main">
-        <article className="doc">
-          <PanelToggles hasToc={doc.toc.length >= 2} />
-          <p className="doc-path">
-            <a href={githubUrl(entry.file)}>{entry.file}</a>
-          </p>
-          <h1>{doc.title}</h1>
-          <TocInline items={doc.toc} />
-          <div className="prose" dangerouslySetInnerHTML={{ __html: doc.html }} />
-          <FootnotePopover key={entry.route} route={entry.route} />
-          <nav className="pager" aria-label="Previous and next page">
-            {prev ? (
-              <Link href={prev.route} className="pager-prev" rel="prev">
-                <span className="pager-dir">Previous</span>
-                <span className="pager-title">{prev.route === "/docs/" ? "Overview" : prev.navTitle}</span>
-              </Link>
-            ) : (
-              <span />
+    <Link href={doc.route} className={`pager-${rel}`} rel={rel}>
+      <span className="pager-dir">{dir}</span>
+      <span className="pager-title" lang={doc.lang === lang ? undefined : doc.lang}>
+        {doc.slug.length === 0 ? STRINGS[doc.lang].overview : doc.navTitle}
+      </span>
+    </Link>
+  );
+}
+
+/** A document's page. Its frame (header, navigation, buttons) is in the document's language. */
+export default async function DocPage({ entry }: { entry: DocEntry }) {
+  const lang = entry.lang;
+  const words = STRINGS[lang];
+  const doc = await renderDoc(entry);
+  const other = await otherLanguage(entry, doc.headingIds);
+  const { prev, next } = neighbours(entry);
+  // for a reader of the other language, in that language: there is no page to switch to
+  const reader = otherLang(lang);
+  const stale = isStale(entry) ? counterpart(entry) : undefined;
+  return (
+    <>
+      <SiteHeader lang={lang} other={other} />
+      <div className="docs-layout">
+        <DocsSidebar lang={lang} current={entry.route} />
+        <main id="main" className="doc-main">
+          <article className="doc">
+            <PanelToggles hasToc={doc.toc.length >= 2} lang={lang} />
+            <p className="doc-path">
+              <a href={githubUrl(entry.file)}>{entry.file}</a>
+            </p>
+            <h1>{doc.title}</h1>
+            {!other && (
+              <p className="doc-only" lang={reader}>
+                {STRINGS[reader].onlyForNow(LANG_NAME_IN[reader][lang])}
+              </p>
             )}
-            {next && (
-              <Link href={next.route} className="pager-next" rel="next">
-                <span className="pager-dir">Next</span>
-                <span className="pager-title">{next.navTitle}</span>
-              </Link>
+            {stale && (
+              <p className="doc-only doc-stale">
+                {words.stale} <Link href={stale.route} hrefLang={stale.lang}>{words.staleLink}</Link>
+              </p>
             )}
-          </nav>
-          <p className="doc-source">
-            <a href={githubUrl(entry.file)}>View this page&apos;s Markdown on GitHub</a>
-          </p>
-        </article>
-      </main>
-      <TocAside items={doc.toc} />
-    </div>
+            <TocInline items={doc.toc} lang={lang} />
+            <div className="prose" dangerouslySetInnerHTML={{ __html: doc.html }} />
+            <FootnotePopover key={entry.route} route={entry.route} lang={lang} />
+            <nav className="pager" aria-label={words.pager}>
+              {prev ? <PagerLink doc={prev} lang={lang} rel="prev" dir={words.previous} /> : <span />}
+              {next && <PagerLink doc={next} lang={lang} rel="next" dir={words.next} />}
+            </nav>
+            <p className="doc-source">
+              <a href={githubUrl(entry.file)}>{words.viewSource}</a>
+            </p>
+          </article>
+        </main>
+        <TocAside items={doc.toc} lang={lang} />
+      </div>
+    </>
   );
 }

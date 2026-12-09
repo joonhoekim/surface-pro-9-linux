@@ -19,12 +19,6 @@ export const REPO_URL = (process.env.REPO_URL ?? "https://github.com/joonhoekim/
 export const REPO_BRANCH = process.env.REPO_BRANCH ?? "main";
 
 export const SITE_NAME = "surface-pro-9-linux";
-export const SITE_TAGLINE = "Linux on the Surface Pro 9 (Intel)";
-export const SITE_DESCRIPTION =
-  "Linux on the Microsoft Surface Pro 9 with an Intel CPU: kernel patches on top of linux-surface, packages for " +
-  "Ubuntu, Debian and Arch Linux, a NixOS module, " +
-  "platform files, a device helper, a touch and pen daemon, research notes and test results.";
-
 /** Prefix a site-absolute path ("/docs/") with the base path, for raw HTML and <img>. */
 export function withBase(p: string): string {
   return BASE_PATH + p;

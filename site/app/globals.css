@@ -246,6 +246,23 @@ img {
 .theme-toggle:hover {
   border-color: var(--border-strong);
 }
+/* the link to this page in the other language, beside the theme button */
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  background: var(--bg-raised);
+  color: var(--fg);
+  border-radius: 999px;
+  padding: 0.3rem 0.65rem;
+  font-size: 0.85rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.lang-switch:hover {
+  border-color: var(--border-strong);
+}
 
 .site-footer {
   margin-top: auto;
@@ -724,6 +741,22 @@ img {
   color: var(--accent);
   text-decoration: underline;
 }
+/* a document that is in the other language only: its language, after its name */
+.nav-lang {
+  margin-left: 0.4rem;
+  padding: 0 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 0.72rem;
+  font-weight: 400;
+  white-space: nowrap;
+}
+/* under the title: a document without a page in the other language, a translation behind its English */
+.doc-only {
+  margin: -0.9rem 0 1.5rem;
+  color: var(--fg-muted);
+  font-size: 0.9rem;
+}
 .doc > h1 {
   font-size: clamp(1.8rem, 4vw, 2.3rem);
   line-height: 1.2;
@@ -1195,6 +1228,9 @@ html[data-nav-hidden][data-toc-hidden] .doc {
   }
   .theme-toggle {
     padding: 0.35rem;
+  }
+  .lang-switch {
+    padding: 0.35rem 0.5rem;
   }
   .hero {
     padding-top: 2rem;

@@ -2,7 +2,11 @@
 // Copyright (C) 2026 Joonhoe Kim
 // Check the static export in out/ after `next build`:
 //
-//   - every Markdown file the site should render has a page, and the page has text;
+//   - every Markdown file the site should render has a page, in its language, and the page has text;
+//   - every page says its language: lang="ko" under /ko/, lang="en" elsewhere;
+//   - every English document has its Korean translation, with as many headings (they correspond
+//     one to one, which the language switch relies on); a translation made from an older version
+//     of its English file (scripts/translations.mjs) is listed, not an error;
 //   - every link and image that points into the site resolves to a file of the export, and
 //     its #fragment to an element id of that page;
 //   - every link to a file or directory of the repository on GitHub names a path that exists
@@ -13,6 +17,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { translationState } from "./translations.mjs";
 
 const site = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const repo = process.env.REPO_ROOT ? path.resolve(process.env.REPO_ROOT) : path.resolve(site, "..");
@@ -59,7 +64,7 @@ function innerOf(html, open) {
   return null;
 }
 
-// page (path relative to out/) -> { ids, links, images, proseText }
+// page (path relative to out/) -> { lang, ids, links, images, headings, proseText }
 const pages = new Map();
 for (const file of htmlFiles(out)) {
   const rel = path.relative(out, file).split(path.sep).join("/");
@@ -69,7 +74,9 @@ for (const file of htmlFiles(out)) {
   const images = [...html.matchAll(/<img\b[^>]*?\ssrc="([^"]*)"/g)].map((m) => unescape(m[1]));
   const prose = innerOf(html, '<div class="prose">');
   const proseText = prose === null ? null : unescape(prose.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
-  pages.set(rel, { ids, links, images, proseText });
+  const lang = /<html\b[^>]*?\slang="([^"]*)"/.exec(html)?.[1] ?? null;
+  const headings = prose === null ? 0 : [...prose.matchAll(/<h[1-6]\b[^>]*?\sid="/g)].length;
+  pages.set(rel, { lang, ids, links, images, headings, proseText });
 }
 
 /** The file of the export a site path ("/docs/x/", without the base path) is served from. */
@@ -91,6 +98,8 @@ let external = 0;
 const ghPrefix = new RegExp(`^${repoUrl.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/(blob|tree)/${branch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/([^?#]*)`);
 
 for (const [page, info] of pages) {
+  const lang = page === "ko/index.html" || page.startsWith("ko/") ? "ko" : "en";
+  if (info.lang !== lang) err(page, `the page's language is ${info.lang === null ? "not given" : `"${info.lang}"`}, not "${lang}"`);
   for (const href of info.links) {
     if (href === "") {
       err(page, "empty href");
@@ -122,29 +131,67 @@ for (const [page, info] of pages) {
   }
 }
 
-// Every Markdown file that should be a page is one, with content.
-const expected = fs.readFileSync(path.join(out, "pages.txt"), "utf8").split("\n").filter(Boolean);
-let docs = 0;
-for (const line of expected) {
-  const [route, file] = line.split("\t");
-  const rel = route.replace(/^\/+/, "") + "index.html";
+// Every Markdown file that should be a page is one, with content, in its language.
+const expected = fs
+  .readFileSync(path.join(out, "pages.txt"), "utf8")
+  .split("\n")
+  .filter(Boolean)
+  .map((line) => {
+    const [route, file, lang, key] = line.split("\t");
+    return { route, file, lang, key, rel: route.replace(/^\/+/, "") + "index.html" };
+  });
+const docs = expected.length;
+for (const { file, lang, rel } of expected) {
   const info = pages.get(rel);
-  docs++;
   if (!info) err(rel, `no page for ${file}`);
   else if (info.proseText === null) err(rel, `the page for ${file} has no rendered Markdown`);
   else {
     const source = fs.readFileSync(path.join(repo, file), "utf8").trim().length;
     // the rendered text of a document is at least a third of its source (markup takes the rest)
     if (info.proseText.length < Math.min(200, source / 3)) err(rel, `the page for ${file} is nearly empty (${info.proseText.length} characters from ${source})`);
+    if (info.lang !== lang) err(rel, `the page for ${file} is marked "${info.lang}", the document is "${lang}"`);
   }
 }
-const landing = pages.get("index.html");
-if (!landing.ids.has("hw-title") || !landing.ids.has("tests-title")) err("index.html", "the hardware or the test section is missing");
 
-console.log(`check-export: ${pages.size} pages (${docs} documents), ${internal} internal links, ${github} links to repository files, ${external} links to other sites`);
-if (errors.length) {
-  for (const e of errors) console.error(`  ${e}`);
-  console.error(`check-export: ${errors.length} problem(s)`);
-  process.exit(1);
+// Every English document has its translation, and the pair's pages go together.
+const korean = new Map(expected.filter((d) => d.lang === "ko").map((d) => [d.key, d]));
+const missing = [];
+const stale = [];
+for (const doc of expected) {
+  if (doc.lang === "ko") {
+    const state = translationState(doc.file);
+    if (state !== "current") stale.push(`${doc.file}: ${state === "stale" ? "made from an older" : "no source stamp for the"} ${doc.key}`);
+    continue;
+  }
+  const ko = korean.get(doc.key);
+  if (!ko) {
+    missing.push(`${doc.file}: no Korean translation (${doc.key.replace(/\.md$/, ".ko.md")})`);
+    continue;
+  }
+  const [here, there] = [pages.get(doc.rel), pages.get(ko.rel)];
+  if (here && there && here.headings !== there.headings) {
+    err(doc.rel, `${doc.file} has ${here.headings} headings under its title and ${ko.file} has ${there.headings}: they must correspond one to one`);
+  }
 }
+for (const page of ["index.html", "ko/index.html"]) {
+  const landing = pages.get(page);
+  if (!landing) err(page, "the landing page is missing");
+  else if (!landing.ids.has("hw-title") || !landing.ids.has("tests-title")) err(page, "the hardware or the test section is missing");
+}
+
+console.log(`check-export: ${pages.size} pages (${docs} documents, ${korean.size} in Korean), ${internal} internal links, ${github} links to repository files, ${external} links to other sites`);
+if (stale.length) {
+  // not an error: an English change need not wait for its translation; the page says it is behind
+  console.warn(`check-export: ${stale.length} translation(s) behind their English file (update, then \`node scripts/translations.mjs stamp FILE\`)`);
+  for (const e of stale) console.warn(`  ${e}`);
+}
+if (missing.length) {
+  console.error(`check-export: ${missing.length} document(s) without a Korean translation`);
+  for (const e of missing) console.error(`  ${e}`);
+}
+if (errors.length) {
+  console.error(`check-export: ${errors.length} problem(s)`);
+  for (const e of errors) console.error(`  ${e}`);
+}
+if (missing.length || errors.length) process.exit(1);
 console.log("check-export: clean");

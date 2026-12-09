@@ -1,32 +1,34 @@
 // SPDX-License-Identifier: MIT
 // Copyright (C) 2026 Joonhoe Kim
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { REPO_URL, githubUrl, withBase } from "@/lib/config";
-import { findDocByFile } from "@/lib/docs";
+import { docFor, findDocByFile } from "@/lib/docs";
+import { STRINGS, type Lang } from "@/lib/lang";
 
-export default function SiteFooter() {
-  const names = findDocByFile("TRADEMARKS.md");
+/** A footer sentence with its {name} marks replaced by the elements of `parts`. */
+function fill(text: string, parts: Record<string, ReactNode>): ReactNode[] {
+  return text.split(/\{(\w+)\}/).map((piece, i) => (i % 2 ? <span key={i}>{parts[piece]}</span> : piece));
+}
+
+export default function SiteFooter({ lang }: { lang: Lang }) {
+  const words = STRINGS[lang].footer;
+  const names = findDocByFile("TRADEMARKS.md") ? docFor("TRADEMARKS.md", lang) : undefined;
   return (
     <footer className="site-footer">
       <p>
-        Documentation text is <a href={githubUrl("LICENSES/CC-BY-SA-4.0.txt")}>CC BY-SA 4.0</a>; code and commands
-        quoted in it may also be used under MIT. Code is licensed per file: kernel patches GPL-2.0-only, the device
-        helper and the touch and pen daemon (<code>helper/</code>) GPL-3.0-or-later, the rest MIT unless a file says
-        otherwise; see <a href={githubUrl("LICENSE")}>LICENSE</a> and <a href={githubUrl("NOTICE")}>NOTICE</a>. Source
-        on <a href={REPO_URL}>GitHub</a>. This site is built with open-source packages:{" "}
-        <a href={withBase("/third-party-licenses.txt")}>third-party licenses</a>.
+        {fill(words.licence, {
+          cc: <a href={githubUrl("LICENSES/CC-BY-SA-4.0.txt")}>CC BY-SA 4.0</a>,
+          helper: <code>helper/</code>,
+          license: <a href={githubUrl("LICENSE")}>LICENSE</a>,
+          notice: <a href={githubUrl("NOTICE")}>NOTICE</a>,
+          github: <a href={REPO_URL}>GitHub</a>,
+          thirdParty: <a href={withBase("/third-party-licenses.txt")}>{words.thirdParty}</a>,
+        })}
       </p>
       <p>
-        An independent project, not affiliated with, sponsored by or endorsed by Microsoft, Intel, Realtek or the
-        linux-surface project. Product names are trademarks of their owners and are used only to identify the hardware
-        and software this work is for
-        {names ? (
-          <>
-            ; see the <Link href={names.route}>name policy</Link>.
-          </>
-        ) : (
-          "."
-        )}
+        {words.independent}
+        {names ? fill(words.namesTail, { names: <Link href={names.route}>{words.namePolicy}</Link> }) : words.noNames}
       </p>
     </footer>
   );
