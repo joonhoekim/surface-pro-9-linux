@@ -1,0 +1,40 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Joonhoe Kim <26rote@gmail.com>
+Date: Thu, 10 Dec 2026 03:16:07 +0900
+Subject: [PATCH] media: i2c: dw9719: Park the lens slowly on suspend
+
+On suspend the driver brings the lens back to its rest position in
+steps of 16 every millisecond, and the lens hits its end stop audibly:
+on a Surface Pro 9 (dw9800k) the knock is about 40 dB above the room
+noise in the built-in microphone, against 3 dB for the focus steps of
+autofocus.
+
+Wait 10 ms between the steps instead. Parking from the middle of the
+range now takes about 0.4 s, in the autosuspend work.
+
+Signed-off-by: Joonhoe Kim <26rote@gmail.com>
+---
+ drivers/media/i2c/dw9719.c | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/media/i2c/dw9719.c b/drivers/media/i2c/dw9719.c
+index a1726f7e4..3f73f1323 100644
+--- a/drivers/media/i2c/dw9719.c
++++ b/drivers/media/i2c/dw9719.c
+@@ -23,6 +23,7 @@
+ #define DW9719_MAX_FOCUS_POS	1023
+ #define DW9719_CTRL_STEPS	16
+ #define DW9719_CTRL_DELAY_US	1000
++#define DW9719_PARK_DELAY_US	10000
+ 
+ #define DW9718S_PD			CCI_REG8(0)
+ 
+@@ -286,7 +287,7 @@ static int dw9719_suspend(struct device *dev)
+ 		if (ret)
+ 			return ret;
+ 
+-		usleep_range(DW9719_CTRL_DELAY_US, DW9719_CTRL_DELAY_US + 10);
++		usleep_range(DW9719_PARK_DELAY_US, DW9719_PARK_DELAY_US + 100);
+ 	}
+ 
+ 	return dw9719_power_down(dw9719);
