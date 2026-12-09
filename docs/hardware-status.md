@@ -343,7 +343,11 @@ Verdict: works. Tests: CAM-2 pass, CAM-7 pass, CAM-5 pass, CAM-3 fail, CAM-6 unv
   the mode is not fixed: patch 0020 stops the driver from offering it, and requests of 720p and below go to the
   full mode. The CSI-2 packed formats do not work either (every buffer has the error flag); libcamera patch 0001
   keeps to the unpacked ones.
-- **Unverified.** Whether the image is mirrored. Behaviour on a kernel without the patches. Image quality against Windows (CAM-6): saturation is low and there is no noise
+- **Measured, research.** In the output of `cam` the image is mirrored left to right: the `HFLIP` control of
+  ov5693 has the wrong polarity. Patch 0034, a fix posted to the list, is in the series but not yet tested on
+  this device. Against Windows on the same scene the image has about 25 times the noise
+  ([research/gaps/camera.md](research/gaps/camera.md) 6.6).
+- **Unverified.** Behaviour on a kernel without the patches. Image quality against Windows (CAM-6): saturation is low and there is no noise
   reduction.[^image-quality] How the exposure follows a change of lighting (starting from wrong values was
   measured instead).
 - **Responsible.** Patches 0001–0006 (upstream v7.4 backports: non-continuous MIPI clock for the OV5693 on
@@ -377,6 +381,12 @@ Verdict: works. Tests: CAM-1 pass, CAM-4 pass.
   At start the lens steps through 400–800 and the metadata report the state.[^film]
 - **Observed.** With the film removed the rear image is upright and sharp, and autofocus focuses (CAM-1,
   CAM-4). In a camera application the rear image has no purple lines.
+- **Measured, research.** Against Windows on the same scene the image has about 60 % of the brightness (Linux stops at
+  33 ms and the gain limit, Windows lengthens the exposure), 7 times the noise and dark corners (no lens shading
+  correction). The colour correction and lens shading values of the Windows tuning files bring brightness,
+  corners and colour closer in a test; they are not shipped. The lens is louder when it moves than on Windows:
+  writing the Windows value of VCM register 0x07 made it 14–30 dB quieter on jumps and steps of 50; patch 0035
+  sets it but is not yet tested on a patched kernel ([research/gaps/camera.md](research/gaps/camera.md) 6.6).
 - **Unverified.** The dioptre scale of the lens range, that is which lens position autofocus chooses for which
   distance ([`tools/linux/cam-af-check.sh`](../tools/linux/cam-af-check.sh)). Whether patch 0022 removes the boots
   without a lens device needs many boots.[^lens-missing]

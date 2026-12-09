@@ -3,7 +3,7 @@
 Device lists and version summaries read on Windows from one Surface Pro 9 (Intel, SKU `Surface_Pro_9_2038`,
 i5-1235U, 16 GB, Surface UEFI 24.103.143). They are the raw material behind [../hardware.md](../hardware.md):
 hardware IDs to match Linux drivers against, and the driver and firmware versions the research documents refer to.
-The files under `audio/` are measurement tables the research documents cite, some of them taken on Linux.
+The files under `audio/` and `camera/` are measurement tables the research documents cite, some of them taken on Linux.
 
 The files are tool output, kept as the tools printed it (UTF-8 with a byte order mark where PowerShell wrote one).
 Entries that describe one unit or its surroundings rather than the model were removed: the collection time, link
@@ -35,6 +35,7 @@ brackets (`4&<09AF>&0&0001`), and the Slim Pen 2 address and the cover's instanc
 | [audio/windows-volume-curve.txt](audio/windows-volume-curve.txt) | Volume scale of the Windows speaker endpoint: dB at every slider percentage | [`tools/windows/volume-curve.ps1`](../../tools/windows/volume-curve.ps1) |
 | [audio/windows-volume-acoustic.tsv](audio/windows-volume-acoustic.tsv) | Loudness of tones at each Windows slider position, recorded with the internal microphones (dB re full scale of the tone's fundamental) | [`tools/windows/volume-acoustic.py`](../../tools/windows/volume-acoustic.py) |
 | [audio/linux-volume-digital.tsv](audio/linux-volume-digital.tsv), [audio/linux-volume-acoustic.tsv](audio/linux-volume-acoustic.tsv) | The same on Linux with the speaker filter's volume stage: digital (null sink monitor) and acoustic (internal microphones) | [`tools/linux/volume-curve.py`](../../tools/linux/volume-curve.py) |
+| [camera/windows-trace-rear.tsv](camera/windows-trace-rear.tsv), [camera/windows-trace-front.tsv](camera/windows-trace-front.tsv) | Windows camera controls and frame metadata over time while streaming one indoor scene; for the rear camera also continuous autofocus from both ends of the lens range. The capture metadata items are the `meta_*` columns; those of unknown meaning keep the first part of their GUID as name | [`tools/windows/camera-trace.ps1`](../../tools/windows/camera-trace.ps1) |
 | [firmware-hashes.tsv](firmware-hashes.tsv) | sha256 and size of the firmware data read from this device that this repository does not publish (ACPI tables, the running VBT, EDID), for comparing your own dumps. [`tools/linux/post-install-check.sh`](../../tools/linux/post-install-check.sh) reads it | `sha256sum` over the output of [`tools/windows/dump-acpi.ps1`](../../tools/windows/dump-acpi.ps1), the Linux debugfs `i915_vbt` (cut to its own length) and the EDID |
 
 To produce the same files from your own device, run the tools on Windows; they write to `hw/windows/` (not

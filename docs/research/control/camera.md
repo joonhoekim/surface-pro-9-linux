@@ -96,7 +96,8 @@ Results of `tools/windows/camera-controls.ps1` (read only). None of the three ca
 The camera driver packages carry AIQB/CPF tuning files and graph settings for the three sensors.
 On Linux there is no open implementation that can use AIQB/CPF. Intel `ipu6-camera-hal` + `ipu6-camera-bins` (proprietary `libia_*`,
 out-of-tree PSYS) read the same format but have no configuration for this device. libcamera (software ISP or the IPU6 pipeline) has to
-use its own YAML tuning.
+use its own YAML tuning. The colour correction matrices and lens shading grids of the AIQB files can be read out and turned into
+SoftISP tuning entries ([gaps/camera.md](../gaps/camera.md) section 6.6); this repository's tuning files do not use them.
 The Linux IPU firmware is `intel/ipu/ipu6ep_fw.bin`; whether it is the same as the IPU firmware Windows loads was not compared.
 
 ## 6. Work on the Linux side

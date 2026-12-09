@@ -37,6 +37,14 @@ a release fixes is the set of patches on them.
 - Speaker volume research ([audio.md](docs/research/gaps/audio.md) G9): the Windows slider scale, read per
   percentage and recorded acoustically, and the Linux measurements of the new scale. New tools:
   `tools/windows/volume-curve.ps1`, `tools/windows/volume-acoustic.py`, `tools/linux/volume-curve.py`. Test AUD-7.
+- Camera research ([camera.md](docs/research/gaps/camera.md) 6.5, 6.6): Windows rear autofocus and the exposure,
+  ISO and white balance it chooses for a scene; the same scene on Linux (half the brightness on the rear, far more
+  noise, no lens shading correction); the image orientation of both cameras; the lens noise of the VCM timing; and
+  the colour correction and lens shading data of the Windows tuning files, not used by this repository's tuning.
+  New tools: `tools/windows/camera-trace.ps1`, `tools/linux/cam-ref.sh`, `cam-ref-compare.py`, `aiqb-dump.py`,
+  `aiqb-tuning.py`, `vcm-noise.py`.
+- Kernel patches 0034 (ov5693 horizontal flip polarity, from the linux-media list) and 0035 (dw9800k VCM timing
+  against lens ringing). Not yet tested on the device; not in `sp9-dkms`.
 
 ### Changed
 
