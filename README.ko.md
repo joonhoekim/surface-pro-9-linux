@@ -1,14 +1,15 @@
-<!-- source-blob: 7448252140ff -->
+<!-- source-blob: c8ecfc50c545 -->
 # surface-pro-9-linux
 
 Intel CPU를 쓰는 Microsoft Surface Pro 9(SKU `Surface_Pro_9_2038`, 이 문서들에서는 SP9)를 위한 리눅스:
 [linux-surface](https://github.com/linux-surface/linux-surface) 위에 얹는 커널 패치, 패키지, NixOS 모듈이다.[^scope]
 웹사이트: <https://joonhoekim.github.io/surface-pro-9-linux/>.
 
-**상태: 유지 관리.** 작성자의 기기에서 계속 동작하도록 유지한다. 새 커널을 따라가는 일정은 없다. 기여를 환영한다
-([CONTRIBUTING.md](CONTRIBUTING.ko.md)).
+기여를 환영한다([CONTRIBUTING.md](CONTRIBUTING.ko.md)).
 
-윈도우를 지우지 않고 두기를 권한다: Surface 펌웨어 업데이트는 Windows Update로 온다.
+윈도우는 지워도 된다. Surface 펌웨어 업데이트는 Windows Update로 오지만, 기기가 나온 지 여러 해가 지나 앞으로의
+업데이트는 드물고 크지 않을 것으로 본다. 추가 분석이나 개발을 할 생각이면 윈도우를 남겨 두기를 권한다: 연구 문서가
+윈도우를 기준으로 비교한다.
 
 [^scope]: 이 SKU만 다룬다: Surface Pro 9 5G(ARM)나 다른 Surface 기기는 linux-surface의 몫이고, linux-surface 자체의
     패치와 패키지에 관한 이슈도 그렇다. linux-surface, Microsoft, Intel, Realtek의 일부가 아니며 그들의 보증을 받지도 않았다.

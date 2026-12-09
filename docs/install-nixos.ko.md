@@ -1,4 +1,4 @@
-<!-- source-blob: 219e5fbc8d67 -->
+<!-- source-blob: 2b722ec7f439 -->
 # NixOS
 
 윈도우 옆에 NixOS를 설치한 뒤 이 저장소의 커널과 NixOS 모듈을 얹는다. **지원**한다. 이 프로젝트를 개발하는 기기가 이것으로 돌고,
@@ -15,7 +15,7 @@
 
 | 항목 | 동작하는 구성 | 이유 |
 |---|---|---|
-| 윈도우 | 유지, 듀얼 부팅 | Surface 펌웨어 업데이트(UEFI, SAM, 터치, PD 컨트롤러)는 Windows Update로 온다 |
+| 윈도우 | 유지, 듀얼 부팅 | 선택. 여기서는 추가 분석의 기준으로 남겼다. Surface 펌웨어 업데이트(UEFI, SAM, 터치, PD 컨트롤러)는 Windows Update로 온다 |
 | UEFI Secure Boot와 Secure Core | 둘 다 끔(Secure Boot "None") | NixOS의 systemd-boot와 이 저장소의 커널은 서명되지 않았다 |
 | NixOS 루트 | C:를 줄여 만든 빈 공간에 ext4 파티션 하나, 암호화하지 않음 | |
 | `/boot` | 윈도우와 함께 쓰는 기존 260 MiB EFI 시스템 파티션 | 따로 만들 것이 없었다. 작다: [부트 파티션](#부트-파티션과-세대-한도) 참고 |
@@ -310,7 +310,7 @@ less ~/sp9-check-*/summary.txt
 
 ## 7. 설치 후
 
-- **펌웨어 업데이트**는 Windows Update로 온다([install.md](install.ko.md#먼저-마주칠-알려진-한계)).
+- **펌웨어 업데이트**는 윈도우를 남겼다면 Windows Update로 온다([install.md](install.ko.md#먼저-마주칠-알려진-한계)).
 - **`/boot`의 빈 공간**: `/boot`가 EFI 시스템 파티션이면 가끔 `df -h /boot`로 확인한다.
 - **커널 작업.** 드라이버를 바꿀 때마다 커널 전체를 다시 빌드하면 느리다. [nixos.md](nixos.ko.md)는 부팅한 커널에 맞춰
   모듈 하나만 다시 빌드하는 루프를 설명한다([`tools/linux/kmod-dev.sh`](../tools/linux/kmod-dev.sh)).

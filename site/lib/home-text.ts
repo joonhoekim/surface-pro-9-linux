@@ -65,9 +65,9 @@ export const HOME_TEXT: Record<Lang, HomeText> = {
       "Kernel patches, packages for Ubuntu, Debian and Arch Linux, a NixOS module, a device helper and a touch and pen daemon, on top of ",
       ".",
     ],
-    statusTitle: "Status: maintenance.",
+    statusTitle: "Windows is optional.",
     status:
-      "Kept working on the author's device; no schedule for new kernels. Contributions welcome. Keeping Windows installed is recommended: Surface firmware updates come through Windows Update.",
+      "Linux works without it, and further firmware updates for this device are expected to be rare. Keep it if you plan further analysis or development.",
     layers: {
       desktop: [
         "Desktop integration",
@@ -144,9 +144,9 @@ export const HOME_TEXT: Record<Lang, HomeText> = {
       "",
       " 위의 커널 패치, Ubuntu·Debian·Arch Linux 패키지, NixOS 모듈, 기기 도우미, 터치·펜 데몬.",
     ],
-    statusTitle: "상태: 유지 관리.",
+    statusTitle: "윈도우는 선택이다.",
     status:
-      "작성자의 기기에서 동작하도록 유지한다. 새 커널의 일정은 없다. 기여를 환영한다. 윈도우를 지우지 않고 두기를 권한다: Surface 펌웨어 업데이트는 Windows Update로 온다.",
+      "리눅스는 윈도우 없이 동작하고, 이 기기의 펌웨어 업데이트는 앞으로 드물 것으로 본다. 추가 분석이나 개발을 할 생각이면 남겨 둔다.",
     layers: {
       desktop: [
         "데스크톱 통합",

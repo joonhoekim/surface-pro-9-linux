@@ -1,4 +1,4 @@
-<!-- source-blob: 0b87a15f8b4c -->
+<!-- source-blob: b6dd8f477a84 -->
 # 하드웨어 목록
 
 윈도우에서 읽은 Surface Pro 9 (Intel)의 구성이다. 원본 목록은 [`reference/`](reference/)에 있고
@@ -52,7 +52,8 @@
 | Touch G6 / Type Cover v7 / Pen | 5.65.139.0 |
 | NVMe | (Samsung 업데이트 드라이버 1.10.139.0) |
 
-Surface 펌웨어 업데이트는 Windows Update로 들어오므로 윈도우를 남겨 두는 것을 권한다.
+Surface 펌웨어 업데이트는 Windows Update로 들어온다. 윈도우를 지우기 전에 대기 중인 것을 설치한다. 이 기기의 업데이트는
+앞으로 드물 것으로 본다.
 
 ## 리눅스 설치 전에 확인할 것
 

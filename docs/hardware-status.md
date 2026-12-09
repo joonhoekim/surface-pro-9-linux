@@ -865,4 +865,4 @@ Optional (`helper.enable`): the system service `sp9-helperd`, the command `sp9-c
 
 - **RTC.** With patch 0012 the SAM real-time clock appears as `rtc1` (`surface_rtc`) and agrees with system
   UTC within one second. It has no wake alarm; the wake source in the suspend tests is `rtc0` (`rtc_cmos`).
-- **Firmware updates.** Through Windows Update.
+- **Firmware updates.** Through Windows Update, if Windows is kept.

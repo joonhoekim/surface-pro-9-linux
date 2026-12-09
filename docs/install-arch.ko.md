@@ -1,4 +1,4 @@
-<!-- source-blob: b1c2da0e0dff -->
+<!-- source-blob: 22bd1d137d38 -->
 # Arch Linux
 
 linux-surface 저장소의 linux-surface 커널, 그리고 이 프로젝트 자체의 서명된 pacman 저장소의 이 프로젝트 패키지.
@@ -180,7 +180,7 @@ sudo /usr/lib/sp9-helper/post-install-check.sh     # report in ~/sp9-check-<host
   (`cat /usr/src/sp9-*/kernels`). 그 밖의 릴리스에서는 DKMS가 빌드를 건너뛰고(실패하지 않는다) 커널 자체
   모듈이 올라오며, 이 프로젝트의 카메라, USB-C, Type Cover, 터치, 펜 결합 수정이 빠진다
   ([커널 업데이트](install.ko.md#커널-업데이트)). 새 릴리스를 지원하는 `sp9-dkms` 업데이트가 있으면
-  저장소로 들어온다. 그 일정은 없다. `sp9-ctl packages`는 이 상태를 "not covered"로 보여 준다.
+  저장소로 들어온다. `sp9-ctl packages`는 이 상태를 "not covered"로 보여 준다.
   pacman은 `linux-surface`를 제자리에서 바꾸므로, 되돌아갈 이전 커널이 남지 않는다. 지원 범위 안의
   커널을 유지하려면 `/etc/pacman.conf`에서 linux-surface의 패키지를 고정하고, `sp9-dkms`가 새 릴리스를 나열하면
   그 줄을 지운다:

@@ -52,7 +52,8 @@ Serials, MAC addresses and other values that identify a unit are not in the repo
 | Touch G6 / Type Cover v7 / Pen | 5.65.139.0 |
 | NVMe | (Samsung update driver 1.10.139.0) |
 
-Surface firmware updates come through Windows Update, which is why keeping Windows installed is recommended.
+Surface firmware updates come through Windows Update. Install pending ones before removing Windows; further updates
+for this device are expected to be rare.
 
 ## What to check before installing Linux
 

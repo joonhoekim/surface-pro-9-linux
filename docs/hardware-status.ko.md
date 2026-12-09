@@ -1,4 +1,4 @@
-<!-- source-blob: f3395df6db8c -->
+<!-- source-blob: 2dc8907ddc50 -->
 # 하드웨어 상태
 
 각 부분이 리눅스에서 어떻게 동작하는지 자세히 적는다. 짧은 표는 [README](../README.ko.md#하드웨어-상태)에 있다.
@@ -836,4 +836,4 @@ PWR-5 통과, PWR-6 통과, PWR-7 통과, PWR-8 미확인.
 
 - **RTC.** 패치 0012가 있으면 SAM 실시간 시계가 `rtc1`(`surface_rtc`)로 나타나고 시스템
   UTC와 1초 안에서 맞는다. wake alarm이 없다. 절전 시험의 깨우기 원천은 `rtc0`(`rtc_cmos`)이다.
-- **펌웨어 업데이트.** Windows Update로 한다.
+- **펌웨어 업데이트.** 윈도우를 남겼다면 Windows Update로 한다.

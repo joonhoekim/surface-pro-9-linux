@@ -1,7 +1,6 @@
 # Contributing
 
-Contributions are welcome; there is no schedule for following new kernels, so a port of the DKMS overlay to a new
-linux-surface release, or a test on one, moves the project along.
+Contributions are welcome, for example a port of the DKMS overlay to a new linux-surface release, or a test on one.
 
 | What | Where |
 |---|---|
