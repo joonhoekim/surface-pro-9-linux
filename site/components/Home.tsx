@@ -74,12 +74,6 @@ export default function Home({ lang }: { lang: Lang }) {
           <a href={LINUX_SURFACE}>linux-surface</a>
           {t.lead[1]}
         </p>
-        <div className="status-badge" role="note">
-          <span className="status-dot" aria-hidden="true" />
-          <div>
-            <strong>{t.statusTitle}</strong> {t.status}
-          </div>
-        </div>
         <figure className="stack" aria-labelledby="stack-caption">
           <ol className="stack-layers">
             <li className="layer ours">
