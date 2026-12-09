@@ -21,6 +21,7 @@ linux-surface/kernel PR carry a `Link:`.
 | pending (linux-surface/kernel#N) | Someone else's PR, not merged yet |
 | local | A patch of this repository. Not sent upstream or to linux-surface |
 | local, unverified | As above, and the only evidence for the request format is observations from other devices and other users |
+| pending (linux-media list) | Someone else's patch posted to a kernel mailing list, not merged yet |
 
 ## Patches
 
@@ -59,13 +60,15 @@ linux-surface/kernel PR carry a `Link:`.
 | 0031 | media: i2c: vd55g0: Offer 8-bit output on ACPI systems again | Joonhoe Kim | local. With 0030 8-bit output arrives intact, so 0029's restriction to the 10-bit codes without a device tree is lifted; the default stays Y10. Booted with 0001–0031 (the IR GREY row of 0030) | same |
 | 0032 | platform/x86/intel/pmc: Show substate requirements on Tiger Lake and Alder Lake-L | Joonhoe Kim | local, an upstream candidate. The 192 bytes of `_DSM` `57a6512e` function 1 (8 modes × 6 maps) were already read, but the debugfs file had NULL fops. Loaded as a module into the 0001–0031 kernel (measured): S0i3.0 requires beyond S0i2.0 MainPLL, Fast XTAL and XTAL USB2PLL off, ADSP D3, and the CNVi and ISH requests | [standby.md](../docs/research/control/standby.md) section 12 |
 | 0033 | HID: ithc: Recover when an RX interrupt is missed | Joonhoe Kim. On top of `ithc-main.c` from linux-surface `0006-ithc.patch` | local, unverified. The stalled state (status pending, ring buffer full, interrupt count standing still) and that clearing and setting the interrupt enable bits brings input back were measured once on the device. Why the interrupt was missed is unknown. Loaded as a module into the 0001–0032 kernel (measured): with the interrupt enable bits cleared to make the THC miss every interrupt (`tools/linux/ithc-miss-test.sh`), input went on at 16 reports about every second with 0 interrupts, including input that started after the device had been idle; no warning during normal input. Not yet seen to catch a real stall | [digitizerd.md](../docs/digitizerd.md) section 14 |
+| 0034 | media: i2c: ov5693: fix horizontal flip polarity and Bayer phase | Jakob Berg Jespersen, linux-media "Surface Pro 7+ camera flip fixes" v2 2/2 ([lkml.iu.edu 2607.3/11065](https://lkml.iu.edu/2607.3/11065.html)). The archive masks addresses, so the address in `From:` and the tags stays masked | pending (linux-media list; whether it was applied is not checked). The same cause as measured here (front image mirrored left to right, `HFLIP` polarity). Not yet tested on the Surface Pro 9 | [camera.md](../docs/research/gaps/camera.md) 6.6 |
+| 0035 | media: ipu-bridge: Set the dw9800k prescale for SSDB VCM type 0x11 | Joonhoe Kim | local, unverified. 0x60 is the value the Windows camera driver initialises the VCM with. Compared by writing the register directly while recording with the internal microphones (jump 45–47 → 31 dB, steps of 50 32–35 → 3–4 dB). Not yet tested on a patched kernel | [camera.md](../docs/research/gaps/camera.md) 6.6 |
 
 ## DKMS
 
 Which patches ship as DKMS modules for linux-surface's packaged kernels ([dkms/](../dkms/README.md)), and what
 was checked. 0007 is not shipped (not needed: `ucsi_surface_hid` matches the generic HID group), 0014 is not
 shipped (it would rebuild i915; the platform component `psr` replaces it outside NixOS), 0023 and 0024 are the
-separate package `sp9-dkms-bluetooth`, 0027–0031 (IR camera, IPU6 capture path) are not shipped yet (the IR camera needs this repository's kernel), 0032 is not shipped (a debugfs file only); all others are in `sp9-dkms`. 0033 in the `ithc` module is container-tested only; it was not loaded through `sp9-dkms` on the device. Generated from linux-surface `debian-7.3.4-2`
+separate package `sp9-dkms-bluetooth`, 0027–0031 (IR camera, IPU6 capture path) are not shipped yet (the IR camera needs this repository's kernel), 0032 is not shipped (a debugfs file only), 0034 and 0035 are not shipped yet (not tested on the device); all others are in `sp9-dkms`. 0033 in the `ithc` module is container-tested only; it was not loaded through `sp9-dkms` on the device. Generated from linux-surface `debian-7.3.4-2`
 (`7.3.4-2-surface`) and `arch-7.3.4-2` (`7.3.4-arch1-2-surface`); every patch applied without fuzz to those
 releases' files. linux-surface's releases from 7.3.5 on (`debian-7.3.5-1`, `debian-7.3.6-1`, `arch-7.3.5-1`) read the adapter rating themselves (`dptf/adapter_rating_mw`, on devices with the `has_dptf` property) and give the Surface Pro 9 its own registry group: there 0010 is skipped and 0012 is applied as `dkms/patches/0012-registry-sp9-dptf.patch`. Those releases are generated and container-tested in CI only, not loaded on the device. Built and checked in rootless containers against linux-surface's own header and kernel
 packages of those releases. On the device, under Ubuntu 26.04 with `7.3.4-2-surface` and Secure Boot off, all 12
