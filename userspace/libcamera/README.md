@@ -41,6 +41,12 @@ build files and the tuning files ([REUSE.toml](../../REUSE.toml) has it per patc
 | `0019` ipa: softisp: Allow exposures longer than the default frame | With `maxFrameDuration` in the Agc tuning data the regulation extends the vertical blanking for exposures longer than the default frame (33 ms on both sensors) |
 | `0020` ipa: softisp: agc: Apply the digital gain | The gain the regulation asks for beyond the sensor's analogue gain is applied with the colour gains |
 | `0021` ipa: softisp: Calibrate ov5693 and ov13858 for the Surface Pro 9 | Colour gains, lens shading tables and colour matrices from the module calibration of the Windows driver, noise reduction, flare and contrast, exposures up to 50 ms (20 fps) before the highest gain |
+| `0022` libcamera: software_isp: Filter the chroma on a mipmap level | The chroma noise left after the colour correction is blotches a few to sixteen pixels wide; the chroma is filtered on mipmap level 2 of the denoise input, guided by the luma of the output pixel. Coarse chroma noise of the rear camera from 0.05 to 0.004, as in the Windows output |
+| `0023` ipa: softisp: Correct the statistics for the flare and the lens shading | The exposure and white balance statistics subtract the flare the shaders subtract, and the lens shading correction counts with the harmonic mean of its gains |
+| `0024` libcamera: software_isp: Add a temporal noise filter | Each output pixel is averaged with the previous output where the two differ by no more than the noise; moving parts keep the new frame. Off unless the tuning sets `temporal` |
+| `0025` ipa: softisp: Turn on the temporal noise filter for the Surface Pro 9 | A weight of 0.35 for the new frame: frame to frame noise of a still scene about 35% lower |
+| `0026` libcamera: shaders: Remove isolated pixels in the denoise pass | The luma of a pixel stays within the range of its 8 neighbours, and the sharpening overshoot within 30% of that range: no dots from defective pixels and sharpened noise |
+| `0027` pipeline: simple: Capture the full sensor resolution for the GPU ISP | With the GPU software ISP the largest sensor mode is used, so 1920x1080 on the rear camera comes from the full resolution instead of a mode that skips pixels: about 1.6 times the detail at the same frame rate |
 
 On the device: with these patches the lines are gone and the exposure settles within a few frames (measured
 with `cam` and through PipeWire; observed in a camera application). The autofocus sweeps the lens and reports

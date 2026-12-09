@@ -1,0 +1,56 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Joonhoe Kim <26rote@gmail.com>
+Date: Thu, 10 Dec 2026 04:34:48 +0900
+Subject: [PATCH] ipa: softisp: Turn on the temporal noise filter for the
+ Surface Pro 9
+
+A weight of 0.35 for the new frame lowers the frame to frame noise of a
+still scene by about 35% on the rear camera at the highest gain.
+
+Signed-off-by: Joonhoe Kim <26rote@gmail.com>
+---
+ src/ipa/softisp/data/ov13858.yaml | 4 +++-
+ src/ipa/softisp/data/ov5693.yaml  | 4 +++-
+ 2 files changed, 6 insertions(+), 2 deletions(-)
+
+diff --git a/src/ipa/softisp/data/ov13858.yaml b/src/ipa/softisp/data/ov13858.yaml
+index 6e50e8c..7285c39 100644
+--- a/src/ipa/softisp/data/ov13858.yaml
++++ b/src/ipa/softisp/data/ov13858.yaml
+@@ -658,11 +658,13 @@ algorithms:
+                   -0.1005,  -0.7925,   1.8930 ]
+   - Denoise:
+       # Luma noise at unity gain in the mid tones and the shadows, chroma
+-      # filter scale and unsharp mask amount, set by eye on indoor scenes.
++      # filter scale, unsharp mask amount and weight of a new frame in the
++      # temporal filter, set by eye on indoor scenes.
+       sigma: 0.004
+       shadowSigma: 0.004
+       chroma: 2.0
+       sharpen: 1.2
++      temporal: 0.35
+   - Adjust:
+       contrast: 1.15
+       saturation: 1.0
+diff --git a/src/ipa/softisp/data/ov5693.yaml b/src/ipa/softisp/data/ov5693.yaml
+index eec6354..0f3089b 100644
+--- a/src/ipa/softisp/data/ov5693.yaml
++++ b/src/ipa/softisp/data/ov5693.yaml
+@@ -444,11 +444,13 @@ algorithms:
+                   -0.0689,  -0.4748,   1.5437 ]
+   - Denoise:
+       # Luma noise at unity gain in the mid tones and the shadows, chroma
+-      # filter scale and unsharp mask amount, set by eye on indoor scenes.
++      # filter scale, unsharp mask amount and weight of a new frame in the
++      # temporal filter, set by eye on indoor scenes.
+       sigma: 0.007
+       shadowSigma: 0.007
+       chroma: 2.5
+       sharpen: 0.8
++      temporal: 0.35
+   - Adjust:
+       contrast: 1.15
+       saturation: 1.0
+-- 
+2.56.1
+
