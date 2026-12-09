@@ -40,11 +40,15 @@ a release fixes is the set of patches on them.
 - Camera research ([camera.md](docs/research/gaps/camera.md) 6.5, 6.6): Windows rear autofocus and the exposure,
   ISO and white balance it chooses for a scene; the same scene on Linux (half the brightness on the rear, far more
   noise, no lens shading correction); the image orientation of both cameras; the lens noise of the VCM timing; and
-  the colour correction and lens shading data of the Windows tuning files, not used by this repository's tuning.
+  the colour correction and lens shading data of the Windows tuning files.
   New tools: `tools/windows/camera-trace.ps1`, `tools/linux/cam-ref.sh`, `cam-ref-compare.py`, `aiqb-dump.py`,
   `aiqb-tuning.py`, `vcm-noise.py`.
-- Kernel patches 0034 (ov5693 horizontal flip polarity, from the linux-media list) and 0035 (dw9800k VCM timing
-  against lens ringing). Not yet tested on the device; not in `sp9-dkms`.
+- Kernel patches 0034 (ov5693 horizontal flip polarity, from the linux-media list), 0035 (dw9800k VCM timing
+  against lens ringing) and 0036 (slower lens parking). Not in `sp9-dkms` yet.
+- libcamera patches 0011–0021: lens shading gains up to 8, exposure and white balance that account for the lens
+  shading tables, flare subtraction, contrast after the gamma, noise reduction and sharpening, a hill-climbing
+  autofocus, exposures up to 50 ms with digital gain, and tuning files with the module calibration of the Windows
+  driver ([camera.md](docs/research/gaps/camera.md) 6.7).
 
 ### Changed
 
