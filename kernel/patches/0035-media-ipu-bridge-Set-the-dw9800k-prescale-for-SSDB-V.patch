@@ -1,0 +1,104 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Joonhoe Kim <26rote@gmail.com>
+Date: Thu, 10 Dec 2026 00:49:39 +0900
+Subject: [PATCH] media: ipu-bridge: Set the dw9800k prescale for SSDB VCM type
+ 0x11
+
+The Windows camera driver of the Surface Pro 9 programs the VCM of SSDB
+type 0x11 with a timing (SAC prescale, register 0x07) of 0x60. The
+dw9719 driver defaults to 0x10 for the dw9800k. With 0x10 the lens rings
+audibly after each move: recorded with the built-in microphones, a full
+range jump peaks 14-16 dB louder and a 50 code step about 30 dB louder
+than with 0x60.
+
+Pass the value as the dongwoon,vcm-prescale property of the VCM software
+node, per VCM type.
+
+Signed-off-by: Joonhoe Kim <26rote@gmail.com>
+---
+ drivers/media/pci/intel/ipu-bridge.c | 19 +++++++++++++++++--
+ include/media/ipu-bridge.h           |  5 ++++-
+ 2 files changed, 21 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/media/pci/intel/ipu-bridge.c b/drivers/media/pci/intel/ipu-bridge.c
+index fb6fce737..ab7ff5caf 100644
+--- a/drivers/media/pci/intel/ipu-bridge.c
++++ b/drivers/media/pci/intel/ipu-bridge.c
+@@ -262,6 +262,14 @@ static const char * const ipu_vcm_types[] = {
+ 	[17] = "dw9800k",
+ };
+ 
++/*
++ * VCM timing (SAC prescale) for types whose default in the VCM driver does
++ * not suit the module. 0 keeps the driver default.
++ */
++static const u32 ipu_vcm_prescale[ARRAY_SIZE(ipu_vcm_types)] = {
++	[17] = 0x60,
++};
++
+ /*
+  * Used to figure out IVSC acpi device by ipu_bridge_get_ivsc_acpi_dev()
+  * instead of device and driver match to probe IVSC device.
+@@ -505,8 +513,10 @@ int ipu_bridge_parse_ssdb(struct acpi_device *adev, struct ipu_sensor *sensor)
+ 	sensor->rotation = ipu_bridge_parse_rotation(adev, &ssdb);
+ 	sensor->orientation = ipu_bridge_parse_orientation(adev);
+ 
+-	if (ssdb.vcmtype)
++	if (ssdb.vcmtype) {
+ 		sensor->vcm_type = ipu_vcm_types[ssdb.vcmtype];
++		sensor->vcm_prescale = ipu_vcm_prescale[ssdb.vcmtype];
++	}
+ 
+ 	return 0;
+ }
+@@ -575,6 +585,10 @@ static void ipu_bridge_create_fwnode_properties(
+ 			SOFTWARE_NODE_REFERENCE(&sensor->swnodes[SWNODE_VCM]);
+ 		sensor->dev_properties[3] =
+ 			PROPERTY_ENTRY_REF_ARRAY("lens-focus", sensor->vcm_ref);
++		if (sensor->vcm_prescale)
++			sensor->vcm_properties[0] = PROPERTY_ENTRY_U32(
++					"dongwoon,vcm-prescale",
++					sensor->vcm_prescale);
+ 	}
+ 
+ 	sensor->ep_properties[IPU_BRIDGE_NEXT_PROPERTY(i, EP_BUS_TYPE)] =
+@@ -713,7 +727,8 @@ static void ipu_bridge_create_connection_swnodes(struct ipu_bridge *bridge,
+ 					      sensor->ivsc_ipu_ep_properties);
+ 	}
+ 
+-	nodes[SWNODE_VCM] = NODE_VCM(sensor->node_names.vcm);
++	nodes[SWNODE_VCM] = NODE_VCM(sensor->node_names.vcm,
++				     sensor->vcm_properties);
+ 
+ 	ipu_bridge_init_swnode_group(sensor);
+ }
+diff --git a/include/media/ipu-bridge.h b/include/media/ipu-bridge.h
+index 3ef94c2b7..6fc350475 100644
+--- a/include/media/ipu-bridge.h
++++ b/include/media/ipu-bridge.h
+@@ -58,9 +58,10 @@
+ 		.properties = _PROPS,		\
+ 	}
+ 
+-#define NODE_VCM(_TYPE)				\
++#define NODE_VCM(_TYPE, _PROPS)			\
+ 	(const struct software_node) {		\
+ 		.name = _TYPE,			\
++		.properties = _PROPS,		\
+ 	}
+ 
+ enum ipu_sensor_swnodes {
+@@ -176,11 +177,13 @@ struct ipu_sensor {
+ 	u32 rotation;
+ 	enum v4l2_fwnode_orientation orientation;
+ 	const char *vcm_type;
++	u32 vcm_prescale;
+ 
+ 	struct ipu_property_names prop_names;
+ 	struct property_entry ep_properties[IPU_BRIDGE_EP_NUM_ENTRIES];
+ 	struct property_entry dev_properties[5];
+ 	struct property_entry ipu_properties[3];
++	struct property_entry vcm_properties[2];
+ 	struct property_entry ivsc_properties[1];
+ 	struct property_entry ivsc_sensor_ep_properties[4];
+ 	struct property_entry ivsc_ipu_ep_properties[4];
