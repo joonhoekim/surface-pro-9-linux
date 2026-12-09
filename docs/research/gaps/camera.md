@@ -376,7 +376,110 @@ process holds the lens node when idle, and the rear sensor is `suspended` again 
 | The CSI-2 packed output of the IPU6 ISYS does not work on this device | Measured: `pBAA` and `pgAA`, 20/20 buffers with the error flag, `csi2-N error` in the kernel log | Cause on the kernel side unverified. libcamera avoids it with patch 0001 |
 | Frame rate | Measured: front 28.64 fps (the sensor's default vertical blanking), rear 29.95 fps. Debayer 5.5–7.3 ms a frame | — |
 | Through PipeWire | Measured with a WirePlumber built against the patched libcamera, started in place of the session's: the nodes `Built-in Front Camera` and `Built-in Back Camera` appear, and GStreamer `pipewiresrc` received 75/75 frames at 1280x720 and at 1920x1080 from each; no lines, no change of brightness after the first result | — |
-| Colour | `Awb` is grey-world and there is no colour correction matrix (the tuning files have none). Saturation is low | A CCM and lens shading correction need shots of a colour chart |
+| Colour | `Awb` is grey-world and there is no colour correction matrix (the tuning files have none). Saturation is low | A CCM and lens shading correction need shots of a colour chart, or the values of the Windows tuning files (6.6) |
 | Noise at high gain | SoftISP has no noise reduction. In dim light the gain goes up to 62x (front) and 15.5x (rear) | — |
 | Rear image orientation | Upright (observed, CAM-1) | - |
 | Privacy LED | The LED on the side of the streaming camera lights (observed, CAM-5) | - |
+
+### 6.5 What Windows chooses for the same scene (reference)
+
+[`tools/windows/camera-trace.ps1`](../../../tools/windows/camera-trace.ps1) recorded the control values and the frame metadata while
+streaming: [windows-trace-rear.tsv](../../reference/camera/windows-trace-rear.tsv) and
+[windows-trace-front.tsv](../../reference/camera/windows-trace-front.tsv). The scene: indoor lighting, the rear camera facing a can on the
+floor about 1 m away, 1920x1080. The Windows frames of the scene are not published.
+
+**Rear autofocus** (continuous mode, lens range 450–700)
+
+| Start | Movement | Time |
+|---|---|---|
+| 450 (sent there by hand) | Up in steps of 12–17, past the top to 549, back in steps of 7 to `Focused` at 535, then on down in steps of 7 to 507, where it stops | `Searching` 0.65 s, 1.0 s until it stops |
+| 700 (sent there by hand) | Down in steps of 28, then 10–16, turns at 509 and comes back to `Focused` at 519 | `Searching` 1.3 s |
+| Right after the stream starts | Up from 498 to 546, `Focused` at 532, then down in steps of 7 to 504 | `Searching` 0.35 s |
+
+- A step takes about 50–130 ms (2–4 frames). Coarse steps (12–28) run past the peak, and small steps (5–7) come back. The whole range is
+  not scanned.
+- Starting from 700 it searched twice more after `Focused` (out to 559 and back to 485, out to 545 and back to 503): Windows hunts on this
+  scene too.
+- In this scene it stopped between 501 and 535.
+
+**Exposure and white balance** (frame metadata; `meta_exposure_100ns` is MF_CAPTURE_METADATA_EXPOSURE_TIME, and the ISO and colour
+temperature columns are named from their values)
+
+| Camera | Exposure | ISO | Colour temperature | `meta_e7570c8f` (three floats) |
+|---|---|---|---|---|
+| Rear | 41.7–49.9 ms | 984–1089 | 4014–4025 K | 0.653, 1, 0.555 |
+| Front | 37.7–40.0 ms | 1145–1216 | 4764–4768 K | 0.619, 1, 0.521 |
+
+- The colour temperature comes down from 4710 K to 4010 K in about 1.3 s after the start and stays there (rear). The exposure settles
+  within 0.5 s.
+- `meta_e7570c8f` looks like white balance values in R, G, B order (inferred: as inverse gains, R 1.53 and B 1.80). Its meaning was not
+  confirmed.
+- The ISO read through the control stays at 200. The metadata carry the real value.
+
+### 6.6 The same scene on Linux, and the Windows tuning values
+
+With the scene, the lighting and the device left as they were for 6.5, [`tools/linux/cam-ref.sh`](../../../tools/linux/cam-ref.sh) took
+the same set on Linux (per resolution PNGs at 5.0, 5.5 and 6.0 s after the first frame, a 6 s video, the metadata of every frame; not
+published). The numbers come from [`tools/linux/cam-ref-compare.py`](../../../tools/linux/cam-ref-compare.py). Noise is the median
+absolute deviation of a high-pass in flat areas, divided by the brightness.
+
+| Photo (the first of the three) | Mean Y | R/G | B/G | Saturation | Noise |
+|---|---|---|---|---|---|
+| Rear 1920x1080, Windows | 0.540 | 1.044 | 0.936 | 0.170 | 0.005 |
+| Rear 1920x1080, Linux | 0.306 | 0.993 | 1.000 | 0.100 | 0.038 |
+| Rear 1920x1080, Linux with the Windows LSC and CCM | 0.428 | 1.002 | 0.936 | 0.227 | 0.033 |
+| Front 1920x1440, Windows | 0.402 | 0.981 | 0.935 | 0.181 | 0.003 |
+| Front 1920x1440, Linux | 0.405 | 1.018 | 0.972 | 0.200 | 0.080 |
+| Front 1920x1440, Linux with the Windows LSC and CCM | 0.534 | 1.041 | 0.897 | 0.319 | 0.042 |
+
+- On Linux the rear camera sits at 33.3 ms exposure and 15.5x gain (the limit in the tuning file). Windows lengthens the exposure to
+  42–50 ms in the same scene (it lowers the frame rate).
+- Linux has no lens shading correction, so the corners of the rear image are dark. Its white balance is grey-world, so the warm cast of
+  the indoor lighting that Windows keeps (R/G 1.04, B/G 0.94) is gone.
+- Linux has 7–30 times the noise. Windows applies noise reduction (TNR, according to the tuning file) and sharpening. The three Windows
+  photos agree to the fourth decimal.
+- With the Windows tuning (below) the rear image comes closer in brightness, corners and colour. The front image becomes too bright: the
+  exposure is set from statistics taken before the LSC (inferred). Both cameras have lifted blacks and low contrast (Windows applies an
+  ADTM contrast curve, according to the tuning file).
+
+**Orientation.** In the output of `cam` the rear image is rotated by 180° and the front image is mirrored left to right (the energy label
+"10" in the front image reads "01"; on Windows it reads correctly).
+
+- Rear: the ov13858 has no flip controls, so libcamera passes the rotation on as metadata only (`SPA_META_VideoTransform`).
+  Applications that go through PipeWire show it upright (CAM-1). #2227 adds the flips.
+- Front: the sensor's native output (no flip) is the Windows image upside down. The ov5693 initial register table sets the mirror bits
+  and the `HFLIP` control clears them, so its polarity is inverted. A patch on the list fixes this (Jakob Berg Jespersen, "Surface Pro 7+
+  camera flip fixes" v2 2/2); it is patch 0034 here and has not been tested on this device yet.
+- On the ov5693, flipping one axis only changes the Bayer order (measured: in the raw means the G positions trade places with the R and
+  B positions), while the driver always reports `SBGGR10`, so the image turns magenta. Flipping both axes keeps the order.
+
+**Lens noise.** The lens sounded louder on Linux than on Windows (observed). [`tools/linux/vcm-noise.py`](../../../tools/linux/vcm-noise.py)
+moved the lens while recording with the internal microphones (maximum level in 2–12 kHz above the quiet stretches, two runs each).
+
+| Movement | VCM 0x07 = 0x10 (the Linux dw9719 default) | 0x07 = 0x60 (the Windows driver `ov13858.sys`) |
+|---|---|---|
+| Jump 400↔800 (median) | 45–47 dB | 31 dB |
+| Steps of 50 (maximum) | 32–35 dB | 3–4 dB |
+| Steps of 7 (maximum) | 9–11 dB | 9–13 dB |
+
+Windows initialises the VCM with the same values as the Linux driver (ringing control 0x02=0x02, SAC mode 0x06=0x40; the Linux sequence
+is in [control/camera.md](../control/camera.md) section 2) except register 0x07, which it sets to 0x60. With 0x10 the SAC timing does not
+suit the module and the lens rings (inferred). The place to fix it is the VCM node ipu-bridge creates (1.6):
+`dongwoon,vcm-prescale = 0x60`. Patch 0035 does that; it has not been tested on
+a patched kernel yet (the values above were written to the register directly). The remaining sound comes from large moves: the Linux
+autofocus scans from the far end in steps of 50, and the driver lowers the lens at 1 ms intervals when it powers off (Windows: 10 ms
+intervals, 32 at a time).
+
+**The Windows tuning files (.aiqb).** A CMC record has a `{u32 size, u16 format, u16 name}` header, and the name numbers are `cmc_name_id`
+of `ia_cmc_types.h` in Intel's ipu6-camera-bins ([`tools/linux/aiqb-dump.py`](../../../tools/linux/aiqb-dump.py)). What can be used:
+
+| Record | Content |
+|---|---|
+| 25 advanced_color_matrices | A CCM per light source (rows sum to 1), the light source's R/G and B/G and its colour temperature. Rear 6 (2514–6366 K), front 9 (2295–6406 K) |
+| 28 lens_shading_correction_4x4 | A 63x47 grid of 4 channels per light source, Q11 (2048 = 1). Corner gain up to 7.5x on the rear, 3.4x on the front. Channel 1 (taken to be R) is the largest |
+| 2 general_data | The CMC area (rear 4076x2806, front 2592x1944) and the Bayer order (GRBG on both) |
+
+[`tools/linux/aiqb-tuning.py`](../../../tools/linux/aiqb-tuning.py) turns them into `Awb` `colourGains`, `Lsc` (17x17, UQ<2,6>) and `Ccm`
+of a SoftISP tuning YAML, which can be tried with `LIBCAMERA_IPA_CONFIG_PATH`. The LSC of libcamera 0.8.0 is UQ<2,6>, which clips at 4x,
+so the rear corners get too little gain. Whether the extracted values can be published in a tuning file was not decided; this
+repository's libcamera tuning files do not contain them.
