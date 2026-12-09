@@ -1,0 +1,357 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Joonhoe Kim <26rote@gmail.com>
+Date: Thu, 10 Dec 2026 00:58:53 +0900
+Subject: [PATCH 17/21] ipa: softisp: af: Climb the contrast from the current
+ position
+
+The scan went through the whole lens range from the far end before
+coming back to the peak: about 17 steps and two seconds, with long lens
+moves that are audible.
+
+Start from the current lens position instead, step towards the side
+with more range and turn around when the first step loses contrast.
+Stop once the contrast falls clearly below the peak and settle on the
+maximum interpolated through the peak and its neighbours. When the
+contrast is flat, go back to where the scan started.
+
+Signed-off-by: Joonhoe Kim <26rote@gmail.com>
+---
+ src/ipa/softisp/algorithms/af.cpp | 177 ++++++++++++++++--------------
+ src/ipa/softisp/algorithms/af.h   |  12 +-
+ 2 files changed, 99 insertions(+), 90 deletions(-)
+
+diff --git a/src/ipa/softisp/algorithms/af.cpp b/src/ipa/softisp/algorithms/af.cpp
+index fdeacbe..2c8c180 100644
+--- a/src/ipa/softisp/algorithms/af.cpp
++++ b/src/ipa/softisp/algorithms/af.cpp
+@@ -19,10 +19,11 @@
+  * \brief Contrast detection autofocus for the software ISP
+  *
+  * The software ISP statistics carry a contrast figure of the centre of the
+- * image for every frame that has statistics. This algorithm moves the lens
+- * through its range in coarse steps from the far end, stops once the contrast
+- * has clearly passed its peak, scans the neighbourhood of the peak in fine
+- * steps and settles on the interpolated maximum. In continuous mode it scans
++ * image for every frame that has statistics. This algorithm climbs the
++ * contrast from where the lens is: it steps towards the side with more range,
++ * turns around when the first step loses contrast, stops once the contrast has
++ * clearly passed its peak and settles on the maximum interpolated through the
++ * peak and its neighbours. In continuous mode it scans
+  * at the start and again when the contrast of the focused scene has changed
+  * for a while, at most once in two seconds. The lens moves right after a statistics frame, so it has the
+  * frames until the next statistics to settle.
+@@ -35,8 +36,8 @@
+  * - maxDioptres: the dioptres the near end stands for. Default 10.
+  * - defaultPosition: position in dioptres used before the first scan, when a
+  *   scan finds nothing to focus on, and as default of LensPosition. Default 1.
+- * - coarseStep, fineStep: scan steps in lens driver units. Defaults: an
+- *   eighth and a thirty-second of the range.
++ * - coarseStep: scan step in lens driver units. Default: a sixteenth of the
++ *   range. fineStep is accepted and ignored.
+  * - mode: "continuous" (default), "auto" or "manual": the mode a camera
+  *   starts in when the application does not set AfMode.
+  */
+@@ -52,10 +53,10 @@ namespace {
+ /* A scan with less contrast variation than this found nothing to focus on. */
+ constexpr double kMinPeakRatio = 1.25;
+ 
+-/* The coarse scan stops when the contrast is below this share of the peak... */
+-constexpr double kPastPeakRatio = 0.6;
+-/* ...this many steps after it. */
+-constexpr unsigned int kPastPeakSteps = 2;
++/* The scan stops when the contrast falls below this share of the peak... */
++constexpr double kPastPeakRatio = 0.8;
++/* ...or has not come back to it for this many steps. */
++constexpr unsigned int kPastPeakSteps = 3;
+ 
+ /* Continuous mode scans again after the contrast has differed by this share... */
+ constexpr double kChangeRatio = 0.35;
+@@ -68,8 +69,13 @@ constexpr unsigned int kRescanHoldoff = 15;
+ /* Number of statistics frames averaged for the reference contrast. */
+ constexpr unsigned int kReferenceCount = 2;
+ 
+-/* The exposure counts as settled when it changes by less than this share. */
++/* The exposure counts as settled when it changes by less than this share... */
+ constexpr double kExposureStable = 0.1;
++/* ...for this many statistics frames in a row. */
++constexpr unsigned int kSettleCount = 3;
++
++/* Contrast differences below this share are taken as noise. */
++constexpr double kNoise = 0.08;
+ 
+ } /* namespace */
+ 
+@@ -102,7 +108,7 @@ int Af::init(IPAContext &context, const ValueNode &tuningData)
+ 	maxDioptres_ = tuningData["maxDioptres"].get<float>().value_or(10.0f);
+ 	defaultDioptres_ = std::clamp(tuningData["defaultPosition"].get<float>().value_or(1.0f),
+ 				      0.0f, maxDioptres_);
+-	coarseStep_ = std::clamp(tuningData["coarseStep"].get<int32_t>().value_or(span / 8), 1, span);
++	coarseStep_ = std::clamp(tuningData["coarseStep"].get<int32_t>().value_or(span / 16), 1, span);
+ 	fineStep_ = std::clamp(tuningData["fineStep"].get<int32_t>().value_or(span / 32), 1, coarseStep_);
+ 
+ 	const std::string mode = tuningData["mode"].get<std::string>().value_or("continuous");
+@@ -147,6 +153,7 @@ int Af::configure([[maybe_unused]] IPAContext &context,
+ 	referenceCount_ = 0;
+ 	changeCount_ = 0;
+ 	statsCount_ = 0;
++	stableCount_ = 0;
+ 	lastExposure_ = 0.0;
+ 	contrast_ = 0.0;
+ 
+@@ -174,13 +181,17 @@ void Af::moveTo(IPAContext &context, int32_t position)
+ 
+ void Af::startScan(IPAContext &context)
+ {
+-	LOG(IPASoftIspAf, Debug) << "Scan from " << far_;
++	LOG(IPASoftIspAf, Debug) << "Scan from " << position_;
+ 
+ 	points_.clear();
+-	scan_ = Scan::Coarse;
++	scan_ = Scan::Climb;
+ 	state_ = controls::AfStateScanning;
+ 	triggered_ = false;
+-	moveTo(context, far_);
++	start_ = position_;
++	reversed_ = false;
++
++	/* The current statistics show the scene at the current position. */
++	climb(context);
+ }
+ 
+ void Af::endScan(IPAContext &context, int32_t position, controls::AfStateEnum state)
+@@ -196,60 +207,90 @@ void Af::endScan(IPAContext &context, int32_t position, controls::AfStateEnum st
+ 	moveTo(context, position);
+ }
+ 
+-void Af::finishCoarse(IPAContext &context)
++void Af::climb(IPAContext &context)
++{
++	const int32_t lo = std::min(far_, near_);
++	const int32_t hi = std::max(far_, near_);
++
++	points_.push_back({ position_, contrast_ });
++
++	if (points_.size() == 1) {
++		direction_ = position_ - lo < hi - position_ ? 1 : -1;
++		moveTo(context, position_ + direction_ * coarseStep_);
++		return;
++	}
++
++	const auto best = std::max_element(points_.begin(), points_.end(),
++					   [](const Point &a, const Point &b) {
++						   return a.contrast < b.contrast;
++					   });
++	const bool atEnd = direction_ > 0 ? position_ >= hi : position_ <= lo;
++
++	const double startContrast = points_.front().contrast;
++
++	/* The first step clearly lost contrast: try the other side of the start. */
++	if (points_.size() == 2 && contrast_ < startContrast * (1 - kNoise) && !reversed_ &&
++	    start_ != (direction_ > 0 ? lo : hi)) {
++		reversed_ = true;
++		direction_ = -direction_;
++		moveTo(context, start_ + direction_ * coarseStep_);
++		return;
++	}
++
++	const auto sinceBest = std::distance(best, points_.end()) - 1;
++	const bool pastPeak = sinceBest > 0 &&
++			      (contrast_ < best->contrast * kPastPeakRatio ||
++			       (static_cast<unsigned int>(sinceBest) >= kPastPeakSteps &&
++				contrast_ < best->contrast * (1 - kNoise)));
++
++	/* Both sides of the start clearly have less contrast: the start is the peak. */
++	const bool peakAtStart = reversed_ && points_.size() == 3 &&
++				 contrast_ < startContrast * (1 - kNoise);
++
++	if (pastPeak || peakAtStart || atEnd) {
++		finishClimb(context);
++		return;
++	}
++
++	moveTo(context, position_ + direction_ * coarseStep_);
++}
++
++void Af::finishClimb(IPAContext &context)
+ {
++	std::sort(points_.begin(), points_.end(),
++		  [](const Point &a, const Point &b) { return a.position < b.position; });
++
+ 	const auto [lowest, best] =
+ 		std::minmax_element(points_.begin(), points_.end(),
+ 				    [](const Point &a, const Point &b) {
+ 					    return a.contrast < b.contrast;
+ 				    });
+ 
+-	if (best->contrast < lowest->contrast * kMinPeakRatio) {
++	if (points_.size() >= 3 && best->contrast < lowest->contrast * kMinPeakRatio) {
+ 		LOG(IPASoftIspAf, Debug)
+ 			<< "Nothing to focus on: contrast " << lowest->contrast
+ 			<< " to " << best->contrast;
+-		endScan(context, fromDioptres(defaultDioptres_), controls::AfStateFailed);
++		endScan(context, start_, controls::AfStateFailed);
+ 		return;
+ 	}
+ 
+-	/* Scan between the neighbours of the coarse peak. */
+-	const int32_t direction = near_ > far_ ? 1 : -1;
+-	const int32_t lo = std::min(far_, near_);
+-	const int32_t hi = std::max(far_, near_);
+-	const int32_t start = std::clamp(best->position - direction * (coarseStep_ - fineStep_), lo, hi);
+-
+-	fineEnd_ = std::clamp(best->position + direction * (coarseStep_ - fineStep_), lo, hi);
+-
+-	LOG(IPASoftIspAf, Debug)
+-		<< "Coarse peak at " << best->position << " (" << best->contrast
+-		<< "), fine scan " << start << " to " << fineEnd_;
+-
+-	points_.clear();
+-	scan_ = Scan::Fine;
+-	moveTo(context, start);
+-}
+-
+-void Af::finishFine(IPAContext &context)
+-{
+-	const auto best = std::max_element(points_.begin(), points_.end(),
+-					   [](const Point &a, const Point &b) {
+-						   return a.contrast < b.contrast;
+-					   });
+ 	double position = best->position;
+ 
+ 	/* Fit a parabola through the peak and its neighbours. */
+ 	if (best != points_.begin() && std::next(best) != points_.end()) {
+ 		const Point &a = *std::prev(best);
+ 		const Point &c = *std::next(best);
+-		double denominator = a.contrast - 2 * best->contrast + c.contrast;
++		const double h = 0.5 * (c.position - a.position);
++		const double denominator = a.contrast - 2 * best->contrast + c.contrast;
+ 
+-		if (denominator < 0)
+-			position += 0.5 * (a.contrast - c.contrast) / denominator *
+-				    (c.position - best->position);
++		if (denominator < 0 && h > 0)
++			position += std::clamp(0.5 * (a.contrast - c.contrast) / denominator,
++					       -0.5, 0.5) * h;
+ 	}
+ 
+ 	LOG(IPASoftIspAf, Debug)
+-		<< "Focused at " << position << " (" << best->contrast << ")";
++		<< "Focused at " << position << " (" << best->contrast
++		<< ") after " << points_.size() << " steps";
+ 
+ 	endScan(context, std::lround(position), controls::AfStateFocused);
+ }
+@@ -325,6 +366,7 @@ void Af::process(IPAContext &context, [[maybe_unused]] const uint32_t frame,
+ 				      kExposureStable * lastExposure_;
+ 		lastExposure_ = exposure;
+ 		statsCount_++;
++		stableCount_ = exposureStable ? stableCount_ + 1 : 0;
+ 
+ 		switch (scan_) {
+ 		case Scan::None:
+@@ -339,7 +381,7 @@ void Af::process(IPAContext &context, [[maybe_unused]] const uint32_t frame,
+ 
+ 			if (!scanned_) {
+ 				/* Let the exposure settle on a new scene first. */
+-				if (exposureStable && statsCount_ >= 2)
++				if (stableCount_ >= kSettleCount)
+ 					startScan(context);
+ 				break;
+ 			}
+@@ -355,50 +397,15 @@ void Af::process(IPAContext &context, [[maybe_unused]] const uint32_t frame,
+ 			else
+ 				changeCount_ = 0;
+ 
+-			if (changeCount_ >= kChangeCount && exposureStable &&
++			if (changeCount_ >= kChangeCount && stableCount_ >= kSettleCount &&
+ 			    statsCount_ >= kRescanHoldoff)
+ 				startScan(context);
+ 			break;
+ 
+-		case Scan::Coarse: {
+-			points_.push_back({ position_, contrast_ });
+-
+-			const auto best = std::max_element(points_.begin(), points_.end(),
+-							   [](const Point &a, const Point &b) {
+-								   return a.contrast < b.contrast;
+-							   });
+-			bool pastPeak = std::distance(best, points_.end()) > kPastPeakSteps &&
+-					contrast_ < best->contrast * kPastPeakRatio;
+-
+-			if (pastPeak || position_ == near_) {
+-				finishCoarse(context);
+-				break;
+-			}
+-
+-			const int32_t direction = near_ > far_ ? 1 : -1;
+-			int32_t next = position_ + direction * coarseStep_;
+-			if ((near_ - next) * direction < 0)
+-				next = near_;
+-			moveTo(context, next);
++		case Scan::Climb:
++			climb(context);
+ 			break;
+ 		}
+-
+-		case Scan::Fine: {
+-			points_.push_back({ position_, contrast_ });
+-
+-			if (position_ == fineEnd_) {
+-				finishFine(context);
+-				break;
+-			}
+-
+-			const int32_t direction = near_ > far_ ? 1 : -1;
+-			int32_t next = position_ + direction * fineStep_;
+-			if ((fineEnd_ - next) * direction < 0)
+-				next = fineEnd_;
+-			moveTo(context, next);
+-			break;
+-		}
+-		}
+ 	}
+ 
+ 	metadata.set(controls::AfMode, mode_);
+diff --git a/src/ipa/softisp/algorithms/af.h b/src/ipa/softisp/algorithms/af.h
+index b4ec543..162b835 100644
+--- a/src/ipa/softisp/algorithms/af.h
++++ b/src/ipa/softisp/algorithms/af.h
+@@ -38,8 +38,7 @@ public:
+ private:
+ 	enum class Scan {
+ 		None,
+-		Coarse,
+-		Fine,
++		Climb,
+ 	};
+ 
+ 	struct Point {
+@@ -51,8 +50,8 @@ private:
+ 	float toDioptres(int32_t position) const;
+ 	void moveTo(IPAContext &context, int32_t position);
+ 	void startScan(IPAContext &context);
+-	void finishCoarse(IPAContext &context);
+-	void finishFine(IPAContext &context);
++	void climb(IPAContext &context);
++	void finishClimb(IPAContext &context);
+ 	void endScan(IPAContext &context, int32_t position, controls::AfStateEnum state);
+ 
+ 	bool available_ = false;
+@@ -75,13 +74,16 @@ private:
+ 	bool triggered_;
+ 	bool scanned_;
+ 	std::vector<Point> points_;
+-	int32_t fineEnd_;
++	int32_t start_;
++	int32_t direction_;
++	bool reversed_;
+ 
+ 	/* Scene change detection in continuous mode. */
+ 	double reference_;
+ 	unsigned int referenceCount_;
+ 	unsigned int changeCount_;
+ 	unsigned int statsCount_;
++	unsigned int stableCount_;
+ 	double lastExposure_;
+ 	double contrast_;
+ };
