@@ -486,8 +486,9 @@ so the rear corners get too little gain. The tuning files of libcamera patch 002
 
 **Kernel.** With 0034 (OV5693 HFLIP polarity) the front camera's `cam` output reads the right way round and has no magenta cast. With 0035
 the driver writes 0x60 to VCM register 0x07 (read back), and the lens noise is what 6.6 measured with the register written by hand: 30 dB
-for a jump, 3 dB for steps of 50 and of 7. Parking the lens when the camera stops was then the loudest sound, about 40 dB: patch 0036
-slows it down.
+for a jump, 3 dB for steps of 50 and of 7. Parking the lens when the camera stops was then the loudest sound, about 40 dB: the driver
+moves it in steps of 16 every millisecond. With those steps 10 ms apart on suspend the parking was 10–17 dB, and the move back to the
+focus position on resume, the same fast steps, stood out (39–46 dB for 18 ms); patch 0036 slows down both.
 
 **Software ISP** ([libcamera patches 0011–0021](../../../userspace/libcamera/README.md)). What the tests turned up:
 

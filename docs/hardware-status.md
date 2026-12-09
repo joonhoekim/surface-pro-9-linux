@@ -385,8 +385,8 @@ Verdict: works. Tests: CAM-1 pass, CAM-4 pass.
 - **Measured.** Against Windows on the same scene, libcamera patches 0011–0021 bring the image from 60 % to 85 % of
   the Windows brightness (exposures up to 50 ms, lens shading correction, digital gain), the noise from 7 to 2
   times that of Windows, and the colour to within about 3 %; autofocus takes about 0.7 s instead of 2.3 s.
-  With patch 0035 the lens is 14–30 dB quieter when it moves; patch 0036 slows down the parking of the lens when
-  the camera stops, the loudest sound left (about 40 dB, not yet tested)
+  With patch 0035 the lens is 14–30 dB quieter when it moves; patch 0036 slows down the moves of the lens when
+  the camera starts and stops, the loudest sounds left (40–45 dB)
   ([research/gaps/camera.md](research/gaps/camera.md) 6.7).
 - **Unverified.** The dioptre scale of the lens range, that is which lens position autofocus chooses for which
   distance ([`tools/linux/cam-af-check.sh`](../tools/linux/cam-af-check.sh)). Whether patch 0022 removes the boots

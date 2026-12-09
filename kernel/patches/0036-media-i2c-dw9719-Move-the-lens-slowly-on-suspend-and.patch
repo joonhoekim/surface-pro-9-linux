@@ -1,0 +1,36 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Joonhoe Kim <26rote@gmail.com>
+Date: Thu, 10 Dec 2026 03:16:07 +0900
+Subject: [PATCH] media: i2c: dw9719: Move the lens slowly on suspend and
+ resume
+
+On suspend the driver brings the lens back to its rest position in
+steps of 16 every millisecond, and on resume back to the focus position
+the same way. The lens knocks audibly: on a Surface Pro 9 (dw9800k) the
+knock is 40 to 45 dB above the room noise in the built-in microphone,
+against 3 dB for the focus steps of autofocus.
+
+Wait 10 ms between the steps instead. Moving from the middle of the
+range now takes about 0.4 s.
+
+Signed-off-by: Joonhoe Kim <26rote@gmail.com>
+---
+ drivers/media/i2c/dw9719.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/media/i2c/dw9719.c b/drivers/media/i2c/dw9719.c
+index a1726f7e4..5a568db03 100644
+--- a/drivers/media/i2c/dw9719.c
++++ b/drivers/media/i2c/dw9719.c
+@@ -22,7 +22,7 @@
+ 
+ #define DW9719_MAX_FOCUS_POS	1023
+ #define DW9719_CTRL_STEPS	16
+-#define DW9719_CTRL_DELAY_US	1000
++#define DW9719_CTRL_DELAY_US	10000
+ 
+ #define DW9718S_PD			CCI_REG8(0)
+ 
+-- 
+2.56.1
+
