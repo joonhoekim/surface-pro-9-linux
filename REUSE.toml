@@ -158,6 +158,27 @@ precedence = "override"
 SPDX-FileCopyrightText = "2026 Joonhoe Kim <26rote@gmail.com>"
 SPDX-License-Identifier = "CC0-1.0"
 
+[[annotations]]
+path = [
+  "userspace/libcamera/0011-*.patch", "userspace/libcamera/0012-*.patch",
+  "userspace/libcamera/0013-*.patch", "userspace/libcamera/0014-*.patch",
+  "userspace/libcamera/0015-*.patch", "userspace/libcamera/0016-*.patch",
+  "userspace/libcamera/0017-*.patch", "userspace/libcamera/0018-*.patch",
+  "userspace/libcamera/0019-*.patch", "userspace/libcamera/0020-*.patch",
+  "userspace/libcamera/0022-*.patch", "userspace/libcamera/0023-*.patch",
+  "userspace/libcamera/0024-*.patch", "userspace/libcamera/0026-*.patch",
+  "userspace/libcamera/0027-*.patch",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Joonhoe Kim <26rote@gmail.com>"
+SPDX-License-Identifier = "LGPL-2.1-or-later"
+
+[[annotations]]
+path = ["userspace/libcamera/0021-*.patch", "userspace/libcamera/0025-*.patch"]
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Joonhoe Kim <26rote@gmail.com>"
+SPDX-License-Identifier = "CC0-1.0"
+
 # Documentation and reference data: every Markdown file in the tree and everything under docs/.
 # Code and commands quoted inside documents may also be used under MIT (see LICENSE).
 [[annotations]]

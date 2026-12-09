@@ -1,0 +1,89 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Joonhoe Kim <26rote@gmail.com>
+Date: Thu, 10 Dec 2026 05:08:19 +0900
+Subject: [PATCH] pipeline: simple: Capture the full sensor resolution for the
+ GPU ISP
+
+The pipeline picks the smallest sensor mode that holds the output, which
+for 1920x1080 from an OV13858 is the 2112x1188 mode that skips every
+other pixel pair: the output then has about half the mid and high
+frequency detail of a reduction of the full resolution. The GPU software
+ISP reduces the full resolution at the same frame rate (20 fps at a 50 ms
+exposure on a Surface Pro 9), so pick the largest mode for it when no raw
+stream is requested.
+
+Signed-off-by: Joonhoe Kim <26rote@gmail.com>
+---
+ include/libcamera/internal/software_isp/software_isp.h | 2 ++
+ src/libcamera/pipeline/simple/simple.cpp               | 9 +++++++--
+ src/libcamera/software_isp/software_isp.cpp            | 7 +++++++
+ 3 files changed, 16 insertions(+), 2 deletions(-)
+
+diff --git a/include/libcamera/internal/software_isp/software_isp.h b/include/libcamera/internal/software_isp/software_isp.h
+index 54971d0..9c04de3 100644
+--- a/include/libcamera/internal/software_isp/software_isp.h
++++ b/include/libcamera/internal/software_isp/software_isp.h
+@@ -54,6 +54,7 @@ public:
+ 	int loadConfiguration([[maybe_unused]] const std::string &filename) { return 0; }
+ 
+ 	bool isValid() const;
++	bool gpu() const { return gpu_; }
+ 
+ 	std::vector<PixelFormat> formats(PixelFormat input);
+ 
+@@ -97,6 +98,7 @@ private:
+ 	void inputReady(FrameBuffer *input);
+ 	void outputReady(FrameBuffer *output);
+ 	std::unique_ptr<Debayer> debayer_;
++	bool gpu_ = false;
+ 	Thread ispWorkerThread_;
+ 	SharedMemObject<DebayerParams> sharedParams_;
+ 	DebayerParams debayerParams_;
+diff --git a/src/libcamera/pipeline/simple/simple.cpp b/src/libcamera/pipeline/simple/simple.cpp
+index 06807ed..424322e 100644
+--- a/src/libcamera/pipeline/simple/simple.cpp
++++ b/src/libcamera/pipeline/simple/simple.cpp
+@@ -1269,8 +1269,13 @@ CameraConfiguration::Status SimpleCameraConfiguration::validate()
+ 			maxPipeConfig = pipeConfig;
+ 	}
+ 
+-	/* If no configuration was large enough, select the largest one. */
+-	if (!pipeConfig_)
++	/*
++	 * If no configuration was large enough, select the largest one. The
++	 * GPU software ISP reduces the full sensor resolution at little cost,
++	 * and gives more detail than binned or skipped modes.
++	 */
++	if (!pipeConfig_ ||
++	    (data_->swIsp_ && data_->swIsp_->gpu() && maxRawStreamSize.isNull()))
+ 		pipeConfig_ = maxPipeConfig;
+ 
+ 	LOG(SimplePipeline, Debug)
+diff --git a/src/libcamera/software_isp/software_isp.cpp b/src/libcamera/software_isp/software_isp.cpp
+index ad751e3..476ad94 100644
+--- a/src/libcamera/software_isp/software_isp.cpp
++++ b/src/libcamera/software_isp/software_isp.cpp
+@@ -130,6 +130,7 @@ SoftwareIsp::SoftwareIsp(PipelineHandler *pipe, const CameraSensor *sensor,
+ 		auto display = eGL::probeDisplay();
+ 		if (display != EGL_NO_DISPLAY) {
+ 			debayer_ = std::make_unique<DebayerEGL>(std::move(stats), cm, display);
++			gpu_ = true;
+ 		} else {
+ 			LOG(SoftwareIsp, Info)
+ 				<< "EGL not available, falling back to CPU debayer";
+@@ -233,6 +234,12 @@ void SoftwareIsp::processStats(const uint32_t frame, const uint32_t bufferId,
+  * \brief Check the validity of Software Isp object
+  * \return True if Software Isp is valid, false otherwise
+  */
++/**
++ * \fn SoftwareIsp::gpu()
++ * \brief Tell whether the processing runs on the GPU
++ * \return True if the debayering runs on the GPU, false if on the CPU
++ */
++
+ bool SoftwareIsp::isValid() const
+ {
+ 	return !!debayer_;
+-- 
+2.56.1
+
