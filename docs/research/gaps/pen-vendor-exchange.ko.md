@@ -275,7 +275,7 @@ responder 경로와 Secure Connections OOB 데이터와 함께 쓰는 경로는 
 5. 펜을 커버의 펜 슬롯에 넣고 `sp9-ctl pen couple`: `coupled`, LTK와 IRK 저장, 유휴 끊김 뒤 재연결(PEN-5). 이전 빌드와 같다.
 6. 펜의 사설 주소를 거친 결합 링크(2.9)와 도우미의 방어: 펜을 본딩하고(5단계), 유휴로 끊기게 둔 뒤 몇 초 뒤 `bluetoothctl remove`로 본딩을 지우고, 주소 풀이가 꺼지지 않도록 `bluetoothctl scan on`을 계속 돌린다. 그리고 `sp9-ctl pen couple`. 기대: 도우미가 `connected through the pen's private address`를 기록한다. 그 링크에서 bluetoothd 자신의 페어링은 Pairing Failed로 끝난다(키가 있으면 Confirm Value Failed, OOB 플래그가 없으면 OOB Not Available). 커널이 확인을 요청하면 도우미가 `a pairing with the pen that does not use the key … refused`를 기록한다. New Long Term Key가 없고 `bluetoothctl info`가 `Paired: no`를 보인다. 결합을 포기할 때 도우미가 `dropping the link`를 기록하고 링크가 내려간다(Disconnect). 스캔을 멈추고 `sp9-ctl pen couple`을 다시: `coupled`. 그러면 유휴 끊김 뒤 그 본딩으로 하는 재연결에는 페어링이 필요 없다. `btmon`에 Pairing Request가 없고 도우미 로그에 거부가 없다.
 
-도우미도 닫힌 쪽으로 실패한다. 결합하는 동안 내내 TK를 커널에 두고(펜의 사설 주소를 거친 링크(2.9)에서도), 펜을 결합했거나 탐침한 뒤에는 그 펜의 결합 주소에 대한 확인·패스키 요청을 모두 거부하며(페어링을 누가 시작했든, 링크가 어떤 주소 종류를 보고하든), 결합이 실패하면 펜의 키 없이 아직 살아 있는 링크를 TK를 거두기 전에 끊는다. 기존 본딩의 재연결은 저장된 키로 하는 암호화라 페어링이 필요 없으므로 영향이 없다. 펜의 사설 주소를 거친 링크에서의 거부와 그 링크 끊기는 아직 `coupling.rs`의 스크립트로 만든 가짜에 대해서만 시험했다. 6단계를 기기에서 돌렸을 때 그 경로에 닿지 않았다(아래). 이 판의 도우미로 기기에서 보인 것은 정상 결합과 페어링 없는 재연결이다.
+도우미도 실패하면 거부하는 쪽에 선다. 결합하는 동안 내내 TK를 커널에 두고(펜의 사설 주소를 거친 링크(2.9)에서도), 펜을 결합했거나 프로브한 뒤에는 그 펜의 결합 주소에 대한 확인·패스키 요청을 모두 거부하며(페어링을 누가 시작했든, 링크가 어떤 주소 종류를 보고하든), 결합이 실패하면 펜의 키 없이 아직 살아 있는 링크를 TK를 거두기 전에 끊는다. 기존 본딩의 재연결은 저장된 키로 하는 암호화라 페어링이 필요 없으므로 영향이 없다. 펜의 사설 주소를 거친 링크에서의 거부와 그 링크 끊기는 아직 `coupling.rs`의 스크립트로 만든 가짜에 대해서만 시험했다. 6단계를 기기에서 돌렸을 때 그 경로에 닿지 않았다(아래). 이 판의 도우미로 기기에서 보인 것은 정상 결합과 페어링 없는 재연결이다.
 
 결과(`btmon`과 도구로 측정. 지금의 0023을 담은 7.3.4로 부팅, 같은 flake의 `sp9-helperd`):
 
@@ -284,7 +284,7 @@ responder 경로와 Secure Connections OOB 데이터와 함께 쓰는 경로는 
 - 3단계: TK가 저장된 채 한 두 번째 페어링도 같은 방식으로 거부됐다(OOB not available의 Pairing Failed, Authentication Failed, User Confirmation Request 없음, New Long Term Key 없음). 실패 뒤 TK가 남는다. 이 시도는 앞서 타임아웃된 명령이 걸어 둔 Pair Device였고, 펜이 다시 페어링 모드에 들어갔을 때 끝났다.
 - 4단계: `clear` 뒤 `pair`: 양쪽 다 OOB 플래그를 켜지 않았고 커널은 Just Works로 가서 User Confirmation Request를 냈다(2, 3단계와 다름). 본딩은 끝나지 않았다. 등록된 BlueZ 에이전트가 없어 bluetoothd가 `No agent available for request type 2`를 기록하고 부정 응답했으며(Pairing Failed, Passkey entry failed), Pair Device는 0x05로 끝났다. 그래서 "TK가 없으면 아무것도 바뀌지 않고 커널은 Just Works로 간다"는 보였지만, 끝난 Just Works 본딩은 이 환경상의 이유로 보이지 못했다. 남은 본딩은 없다.
 - 5단계: 본딩을 지우고 펜을 커버에, `sp9-ctl pen couple`: `coupled`, LTK와 IRK 저장(Paired, Bonded, Connected). 트레이스에서 Pairing Request와 Response 모두 OOB 플래그를 싣고, 이어 New Long Term Key가 온다. 커버의 펜 슬롯에 놓인 동안 펜은 유휴로 끊지 않았다(몇 분 동안 연결된 채). 커버에서 떼어 책상에 두자 끊었다(reason 0x13. 커버에 있던 시간을 포함해 결합 332 s 뒤). 그 뒤 peer 주소 종류 Resolved Random으로, Pairing Request 없이 다시 연결됐다(페어링 없는 재연결).
-- 6단계: 유휴 끊김 뒤 본딩을 지우고, `bluetoothctl scan on`을 돌려 둔 채 펜을 커버에 다시 넣었다. 자동 결합이 켜져 있었고(`auto-couple on`), 도우미가 곧바로 정상 OOB 페어링으로 펜을 결합했다(양쪽 OOB 플래그, New Long Term Key, `coupled`). 이어서 한 `sp9-ctl pen couple`은 탐침으로 끝났다(`connected and encrypted with the stored key`). 이 단계가 노린 경로, 즉 펜의 사설 주소를 거친 링크는 생기지 않았다. 도우미 로그에 `connected through the pen's private address`도, 거부도, `dropping the link`도 없다. **따라서 도우미의 방어는 기기에서 아직 미확인이다.** 다시 하려면 자동 결합을 끄고(그러지 않으면 먼저 펜을 정상 결합한다) 그런 링크가 생길 때까지 되풀이해야 한다. 이 단계 끝의 페어링 없는 재연결은 관찰됐다.
+- 6단계: 유휴 끊김 뒤 본딩을 지우고, `bluetoothctl scan on`을 돌려 둔 채 펜을 커버에 다시 넣었다. 자동 결합이 켜져 있었고(`auto-couple on`), 도우미가 곧바로 정상 OOB 페어링으로 펜을 결합했다(양쪽 OOB 플래그, New Long Term Key, `coupled`). 이어서 한 `sp9-ctl pen couple`은 프로브로 끝났다(`connected and encrypted with the stored key`). 이 단계가 노린 경로, 즉 펜의 사설 주소를 거친 링크는 생기지 않았다. 도우미 로그에 `connected through the pen's private address`도, 거부도, `dropping the link`도 없다. **따라서 도우미의 방어는 기기에서 아직 미확인이다.** 다시 하려면 자동 결합을 끄고(그러지 않으면 먼저 펜을 정상 결합한다) 그런 링크가 생길 때까지 되풀이해야 한다. 이 단계 끝의 페어링 없는 재연결은 관찰됐다.
 
 이 실행에서 얻은 실무 메모:
 
@@ -294,7 +294,7 @@ responder 경로와 Secure Connections OOB 데이터와 함께 쓰는 경로는 
 
 이 절차는 기기 도우미 `sp9-helperd`에 들어 있다([helper-reference.md](../../helper-reference.ko.md#커버-결합)). `sp9-ctl pen auto-couple on`(기본은 꺼짐)이면 본딩 없는 펜을 커버에 넣을 때 결합하고, `sp9-ctl pen couple`은 한 번 결합한다. 도우미의 순서는 위와 다르다. 키를 먼저 넘기고, 2.5 s 기다린 뒤, 커버에 다시 묻고, 같은 키를 다시 써서 연결한다. 연결하는 동안 컨트롤러의 주소 풀이를 끄고, 연결 0.4 s 뒤 Pair Device를 보낸다(2.8, 2.9).
 도우미로 측정한 것(2.9의 성공한 도우미 트레이스와 [test-results.md](../../test-results.ko.md) PEN-5): BlueZ에서 Paired, Bonded, Trusted이고, bluetoothd를 다시 시작하지 않고도 펜의 HID가 붙었다. PEN-5의 시간(연결 0.4 s, 페어링 0.5 s)은 키를 쓰고 곧바로 연결하던 순서로 잰 것이다.
-본딩으로 연결된 펜은 `already-coupled`를 준다. 본딩됐지만 연결되지 않은 펜은 탐침하고 다시 페어링하지 않는다(2.7). 도우미는 결합 15 s 안의 `pen couple`을 거부한다. 펜이 결합 직후의 두 번째 결합에 답하지 않기 때문이다(측정: 그런 시도가 실패해 몇 초 뒤 다시 실행할 때까지 펜에 본딩이 없었다).
+본딩으로 연결된 펜은 `already-coupled`를 준다. 본딩됐지만 연결되지 않은 펜은 프로브하고 다시 페어링하지 않는다(2.7). 도우미는 결합 15 s 안의 `pen couple`을 거부한다. 펜이 결합 직후의 두 번째 결합에 답하지 않기 때문이다(측정: 그런 시도가 실패해 몇 초 뒤 다시 실행할 때까지 펜에 본딩이 없었다).
 Pair Device는 새 연결의 보안 채널을 기다려야 한다. 연결이 맺어지자마자 내면 커널이 페어링 없이 곧바로 성공을 돌려주므로, 도우미는 펜의 New Long Term Key 이벤트를 증거로 삼고 그것이 오지 않으면 그 단계를 되풀이한다.
 그 뒤 0023을 넣어 빌드한 커널로 부팅했고, 거기서도 (도우미를 거친) 결합과 재연결이 동작한다(측정).
 
@@ -374,7 +374,7 @@ Pair Device는 새 연결의 보안 채널을 기다려야 한다. 연결이 맺
 - 거르지 않는 탐색 스캔(`bluetoothctl scan le`)을 하면 호스트가 주소를 풀어 곧바로 연결한다. 어댑터 전원을 껐다 켜면(`bluetoothctl power off`, `on`) 목록을 새로 쓰고, 펜을 쓰는 순간 다시 연결됐다(측정). 재부팅도 같다.
 - [커널 패치 0024](../../../kernel/PROVENANCE.ko.md)는 IRK가 다르면 항목을 바꾼다. 이 패치를 넣어 빌드한 커널에서, 같은 부팅에서 펜을 다시 본딩하고 유휴가 된 뒤, 커널이 resolving list와 accept list를 다시 썼고 펜을 집어 드는 순간 다시 연결됐다(측정). 고친 판의 패치(항목을 지우기 전에 IRK를 복사, 지우기 실패를 반환)는 컴파일 시험만 했다. 메인라인 7.4-rc3에도 같은 문제가 있다.
 
-이것을 모를 때는 2.7의 탐침(본딩된 펜에 대해 커버로 키를 주고 연결)이 연결을 불안정하게 만드는 것처럼 보였다. 탐침 30 s 안에 끊김 한 번을 봤다. 0024가 있는 커널에서 탐침 뒤 링크가 얼마나 오래 가는지는 다시 측정하지 않았다. 자동 결합(`pen.auto_couple`)은 기본으로 꺼져 있다.
+이것을 모를 때는 2.7의 프로브(본딩된 펜에 대해 커버로 키를 주고 연결)이 연결을 불안정하게 만드는 것처럼 보였다. 프로브 30 s 안에 끊김 한 번을 봤다. 0024가 있는 커널에서 프로브 뒤 링크가 얼마나 오래 가는지는 다시 측정하지 않았다. 자동 결합(`pen.auto_couple`)은 기본으로 꺼져 있다.
 
 ## 3. 재연결은 호스트의 신원 키에 달려 있다
 
@@ -511,7 +511,7 @@ Start-Process C:\BTP\v1.14.0\x86\btvs.exe -ArgumentList '-Mode','Wireshark','-Re
 | 연속 파형에 FastHostId가 필요한지. 속도 값이 세기를 얼마나 정하는지 | 1.6 |
 | 리눅스에서 커버로 본딩한 펜의 연속 파형 | 기록 없음. 1절의 햅틱 시험은 페어링 모드로 본딩한 펜을 썼다 |
 | 패치 0023의 responder 경로와 Secure Connections OOB 데이터와 함께 쓰는 경로 | 컴파일 시험만. initiator 경로는 처음엔 모듈로, 그다음 패치를 넣어 빌드한 커널로 부팅해 측정했다 |
-| 도우미에서: 1.8의 프레임, 300 mm/s 눈금, 데드존, 잉킹 파형 선택을 느낌으로; 윈도우가 펜을 다시 결합한 뒤의 낡은 본딩 경로(탐침의 `stale-bond`, 본딩 교체)와 `pen couple --force`; 0023이 없는 커널에서의 `unsupported-kernel`; iptsd 재시작 뒤 속도 피드백; `pen test` | [helper-reference.md](../../helper-reference.ko.md)의 확인할 것 목록. 그 뒤 도우미로 측정하거나 관찰한 것: 본딩된 펜의 탐침(요청과 자동)은 본딩을 유지한 채 `connected`로 끝난다. `8e a1`은 복귀 3 s 안에 복원된다. 세기와 지우개 클릭(관찰) |
+| 도우미에서: 1.8의 프레임, 300 mm/s 눈금, 데드존, 잉킹 파형 선택을 느낌으로; 윈도우가 펜을 다시 결합한 뒤의 낡은 본딩 경로(프로브의 `stale-bond`, 본딩 교체)와 `pen couple --force`; 0023이 없는 커널에서의 `unsupported-kernel`; iptsd 재시작 뒤 속도 피드백; `pen test` | [helper-reference.md](../../helper-reference.ko.md)의 확인할 것 목록. 그 뒤 도우미로 측정하거나 관찰한 것: 본딩된 펜의 프로브(요청과 자동)은 본딩을 유지한 채 `connected`로 끝난다. `8e a1`은 복귀 3 s 안에 복원된다. 세기와 지우개 클릭(관찰) |
 | 풀리지 않은 링크에서 연결 전에 키를 펜에 넘겨야 하는지. 2.5 s에 여유가 얼마나 있는지. 풀린 링크의 Confirm 값에 대한 커널 수정 | 2.8, 2.9 |
 | 속도와 접촉 비트 외의 `8e a5` 필드의 뜻. 디지타이저가 펜을 식별된 것으로 치는 때(펜 ID와 id 슬롯) | 1.8 |
 | 재연결: 얼마나 자주, 얼마나 빨리 | 기록된 것: 시간이 있는 측정 하나(유휴 50 s, 3.5 s)와 0023 커널로 부팅해 다시 확인한 것 하나(시간 없음). 커버에 있는 펜은 절전 뒤 스스로 다시 연결하지 않는다(2.7). 시험 기록에 절전 뒤 재연결이 하나 있다([test-results.md](../../test-results.ko.md) PEN-5) |
@@ -521,4 +521,4 @@ Start-Process C:\BTP\v1.14.0\x86\btvs.exe -ArgumentList '-Mode','Wireshark','-Re
 | Output 85(8 B, usage 0004)가 싣는 것 | 어느 트레이스에서도 보지 못함(2.1) |
 | 열어 둔 세 컬렉션 중 어느 것이 윈도우에서 결합을 막는지 | 2.6 |
 | CFU 쓰기가 펜의 답에 달려 있는지 | 4.2 |
-| 0024가 있는 커널에서, 커버에 있는 본딩된 펜을 탐침한 뒤 링크가 얼마나 가는지 | 2.10 |
+| 0024가 있는 커널에서, 커버에 있는 본딩된 펜을 프로브한 뒤 링크가 얼마나 가는지 | 2.10 |

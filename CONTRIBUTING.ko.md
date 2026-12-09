@@ -59,7 +59,7 @@
     SPDX-License-Identifier: MIT
     Copyright (C) 2026 Your Name
 
-기여자 라이선스 계약(CLA)은 없다.
+기여자 라이선스 계약은 없다.
 
 ## Developer Certificate of Origin
 
