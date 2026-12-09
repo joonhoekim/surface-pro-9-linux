@@ -12,7 +12,7 @@
 pkgname=sp9-libcamera
 _lcver=0.8.0
 _lccommit=df8e348d64b4932a0676256ed24f0da3ee9438bc
-_pwver=1.6.11
+_pwver=1.6.12
 _pwseries=${_pwver%.*}
 _pwnext=${_pwseries%%.*}.$(( ${_pwseries#*.} + 1 ))
 pkgver=${_lcver}_sp9.${SP9_ARCH_VERSION:-0}
@@ -55,7 +55,7 @@ source=(
 # Files from the repository are not pinned here (SKIP); the two upstream trees are.
 sha256sums=(
   'ad371d863611616c2c53834675cd3d74eca416dbf786d0ea48d4b5e07bbfed11'
-  'f2d1450cd6b649a3a1d8ba523fee3b8e41baa95b169eb51fae1f6b54ccaa2fac'
+  '80b4aa48433e2f40c0219b50f26284084e755f0d7eccc40285b4c5946993594f'
   'SKIP'
   'SKIP'
   'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
