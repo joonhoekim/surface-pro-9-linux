@@ -17,6 +17,9 @@
 #            `patches` list (linux-surface, kernel/patches, boot.kernelPatches, in derivation order),
 #            committed as tag kdev-base. .config, Module.symvers, the randstruct seed and vmlinux come
 #            from the derivation's dev output (rooted at $KDEV/kernel-dev). Then make modules_prepare.
+#            Without the dev output (garbage-collected) the tree uses /proc/config.gz and has no
+#            Module.symvers or vmlinux, when MODVERSIONS and RANDSTRUCT are off: modpost then only warns
+#            about undefined symbols, the .ko lists no dependencies and carries no BTF.
 #            Stops when uname -r, /proc/config.gz, the booted kernel path or the compiler do not match.
 #            --drv DRV   kernel derivation to use (default: deriver of /run/booted-system/kernel)
 #            --force     replace an existing tree made from another derivation (unexported commits are lost)
@@ -59,9 +62,13 @@ kmake() {
 	[ -f "$KDEV/makeflags" ] && mapfile -t flags <"$KDEV/makeflags"
 	# shellcheck disable=SC1091
 	[ -f "$KDEV/env" ] && . "$KDEV/env"
+	[ -f "$KDEV/nodev" ] && flags+=(KBUILD_MODPOST_WARN=1)
 	make -C "$SRC" -j"$JOBS" LOCALVERSION= "${flags[@]}" "$@"
 }
-need_tree() { [ -f "$SRC/.config" ] && [ -f "$SRC/Module.symvers" ] || die "no prepared tree in $SRC; run: kmod-dev.sh prepare"; }
+need_tree() {
+	[ -f "$SRC/.config" ] && { [ -f "$SRC/Module.symvers" ] || [ -f "$KDEV/nodev" ]; } \
+		|| die "no prepared tree in $SRC; run: kmod-dev.sh prepare"
+}
 # The git directory lives outside the tree. With CONFIG_LOCALVERSION_AUTO=y (nixpkgs default) kbuild asks
 # git in the source directory and appends -g<commit> to the release, which breaks the modules' vermagic;
 # a tree without .git gets no suffix, like the tarball the kernel was built from.
@@ -146,17 +153,28 @@ cmd_prepare() {
 
 	# dev output: produced together with out when the kernel was built, but not in the system closure,
 	# so garbage collection may have removed it. Realising it again is a full kernel build.
-	if [ ! -d "$dev" ]; then
-		[ "${KDEV_REBUILD_DEV:-0}" = 1 ] || die "$dev (dev output) is not in the store (garbage-collected?).
-  Realising it rebuilds the kernel (1-2 h). Rerun with KDEV_REBUILD_DEV=1 to accept, and keep it with
-  system.extraDependencies = [ config.boot.kernelPackages.kernel.dev ] in the host (docs/nixos.md)"
-	fi
 	mkdir -p "$KDEV"
-	# The out-link is a GC root for the dev output while the tree exists.
-	nix build --out-link "$DEVLINK" "$drv^dev" || die "nix build $drv^dev failed"
-	local bdir
-	bdir=$(dev_build "$dev")
-	[ -f "$bdir/.config" ] && [ -f "$bdir/Module.symvers" ] || die "$bdir lacks .config or Module.symvers"
+	local bdir nodev=0
+	if [ ! -d "$dev" ] && [ "${KDEV_REBUILD_DEV:-0}" != 1 ]; then
+		[ -r /proc/config.gz ] || die "$dev (dev output) is gone and /proc/config.gz is missing.
+  Realising the dev output rebuilds the kernel (1-2 h): rerun with KDEV_REBUILD_DEV=1"
+		if zcat /proc/config.gz | grep -qE '^CONFIG_(MODVERSIONS|RANDSTRUCT_FULL|RANDSTRUCT_PERFORMANCE)=y'; then
+			die "$dev (dev output) is gone, and MODVERSIONS or RANDSTRUCT needs its Module.symvers or seed.
+  Realising it rebuilds the kernel (1-2 h): rerun with KDEV_REBUILD_DEV=1"
+		fi
+		warn "$dev (dev output) is not in the store; using /proc/config.gz without Module.symvers and vmlinux.
+  Keep it next time: system.extraDependencies = [ config.boot.kernelPackages.kernel.dev ] (docs/nixos.md)"
+		nodev=1
+		bdir=$KDEV/config-only
+		mkdir -p "$bdir"
+		zcat /proc/config.gz >"$bdir/.config"
+	else
+		# The out-link is a GC root for the dev output while the tree exists.
+		nix build --out-link "$DEVLINK" "$drv^dev" || die "nix build $drv^dev failed"
+		bdir=$(dev_build "$dev")
+		[ -f "$bdir/.config" ] && [ -f "$bdir/Module.symvers" ] || die "$bdir lacks .config or Module.symvers"
+	fi
+	if [ "$nodev" = 1 ]; then touch "$KDEV/nodev"; else rm -f "$KDEV/nodev"; fi
 
 	# Config checks: kernel image config, release, compiler, LOCALVERSION_AUTO.
 	if [ -r /proc/config.gz ]; then
@@ -228,7 +246,7 @@ cmd_prepare() {
 
 	step "config and symbols from $bdir"
 	cp -f "$bdir/.config" "$SRC/.config"
-	cp -f "$bdir/Module.symvers" "$SRC/Module.symvers"
+	if [ "$nodev" = 1 ]; then rm -f "$SRC/Module.symvers"; else cp -f "$bdir/Module.symvers" "$SRC/Module.symvers"; fi
 	kmake modules_prepare
 	cmp -s "$SRC/.config" "$bdir/.config" || {
 		diff "$bdir/.config" "$SRC/.config" | head -n 20 >&2
