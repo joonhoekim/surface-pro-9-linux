@@ -1,4 +1,4 @@
-<!-- source-blob: 89da31c391ab -->
+<!-- source-blob: 62db4456f251 -->
 # 변경 기록
 
 이 프로젝트의 주목할 만한 변경을 모두 여기 기록한다. 형식은
@@ -38,11 +38,14 @@
   `tools/linux/volume-curve.py`. 시험 AUD-7.
 - 카메라 조사([camera.md](docs/research/gaps/camera.ko.md) 6.5, 6.6): 윈도우의 후면 자동 초점과 윈도우가 장면에 맞춰 고르는
   노출, ISO, 화이트 밸런스; 리눅스의 같은 장면(후면 밝기가 절반, 잡음이 훨씬 많음, 렌즈 음영 보정 없음); 두 카메라의 영상
-  방향; VCM 타이밍에 따른 렌즈 소음; 그리고 윈도우 튜닝 파일의 색 보정과 렌즈 음영 데이터(이 저장소의 튜닝에는 쓰지 않음).
+  방향; VCM 타이밍에 따른 렌즈 소음; 그리고 윈도우 튜닝 파일의 색 보정과 렌즈 음영 데이터.
   새 도구: `tools/windows/camera-trace.ps1`, `tools/linux/cam-ref.sh`, `cam-ref-compare.py`, `aiqb-dump.py`,
   `aiqb-tuning.py`, `vcm-noise.py`.
-- 커널 패치 0034(ov5693 좌우 flip 극성, linux-media 리스트에서 가져옴)와 0035(렌즈 울림을 막는 dw9800k VCM 타이밍).
-  아직 기기에서 시험하지 않았다; `sp9-dkms`에는 없다.
+- 커널 패치 0034(ov5693 좌우 flip 극성, linux-media 리스트에서 가져옴), 0035(렌즈 울림을 막는 dw9800k VCM 타이밍),
+  0036(렌즈를 더 천천히 내림). `sp9-dkms`에는 아직 없다.
+- libcamera 패치 0011–0021: 최대 8배의 렌즈 음영 게인, 렌즈 음영 표를 반영하는 노출과 화이트 밸런스, 플레어 빼기,
+  감마 뒤의 대비, 잡음 제거와 샤프닝, 오르막 탐색 자동 초점, 디지털 게인을 쓰는 최대 50 ms 노출, 그리고 윈도우
+  드라이버의 모듈 보정값을 넣은 튜닝 파일([camera.md](docs/research/gaps/camera.ko.md) 6.7).
 
 ### 변경
 
