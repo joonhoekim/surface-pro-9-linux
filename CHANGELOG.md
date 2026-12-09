@@ -25,6 +25,13 @@ a release fixes is the set of patches on them.
   both camera ports); 0031 offers the IR camera's 8-bit output again.
 - Kernel patch 0032: `intel_pmc_core`'s `substate_requirements` debugfs file reads back on Alder Lake-L (it was
   empty). Not in `sp9-dkms`.
+- Kernel patch 0033 (also in `sp9-dkms`): touch and pen no longer stop for good when ithc misses one RX
+  interrupt. The driver processes data that is still pending after an interrupt and checks for pending data
+  without an interrupt every 500 ms. New tools: `tools/linux/digitizer-snapshot.sh` (where touch and pen input
+  stops), `tools/linux/ithc-rearm.sh` (brings input back on kernels without 0033) and
+  `tools/linux/ithc-miss-test.sh` (makes the THC miss its interrupts on purpose).
+- `tools/linux/kmod-dev.sh prepare` works without the kernel's `dev` output when MODVERSIONS and RANDSTRUCT are
+  off, using `/proc/config.gz`.
 - Standby power research ([docs/research/control/standby.md](docs/research/control/standby.md) section 12): what
   keeps S0i3.0 from being entered (MainPLL and Fast XTAL stay on) and the 17 causes ruled out.
 

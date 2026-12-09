@@ -381,8 +381,8 @@ every suspend and the devices would be created again. `Restart=on-failure` is fo
 
 | Case | Design | Verified |
 |---|---|---|
-| Suspend and resume | When the node goes away, lift everything and wait; when it is back, open it and switch to raw mode | That ithc creates the device anew: driver code and the log of this device. The daemon finding the node again **was not run on the device** |
-| The node number changes | Found again by ID | The search function has a unit test (a fake sysfs). Across a reboot: measured (hidraw7, then hidraw0). Within one boot: unverified |
+| Suspend and resume | When the node goes away, lift everything and wait; when it is back, open it and switch to raw mode | That ithc creates the device anew: driver code and the log of this device. The daemon finding the node again: measured on resume, `/dev/hidraw0 went away (… os error 5)` and 0.25 s later `/dev/hidraw7` opened, with input going on after it |
+| The node number changes | Found again by ID | The search function has a unit test (a fake sysfs). Across a reboot: measured (hidraw7, then hidraw0). Within one boot: measured on resume (hidraw0, then hidraw7) |
 | The device leaves raw mode (the node stays) | When something other than a raw report arrives, the mode is requested again, at most once per second | Unverified (it is not known whether this happens) |
 | Stopping the daemon | Lift everything and switch back to single-touch mode | Stopping a transient unit |
 | Changing settings | D-Bus, no restart, the devices stay | Unit tests, a test that changes settings in the middle of a capture replay; on the device `sp9-ctl pen zero-force` (measured, section 1) |
@@ -462,3 +462,48 @@ end of the ink in a fast line.
 
 **Prediction was not run on the device.** All numbers above are from capture replays. With prediction off the output is unchanged (the
 reference dumps stay the same).
+
+## 14. When touch and pen stop together
+
+Touch and pen once stopped together while the daemon was alive (`active (running)`, waiting in `hidraw_read`). The stall was not in the
+daemon but between ithc and the THC. [`tools/linux/digitizer-snapshot.sh`](../tools/linux/digitizer-snapshot.sh) counts every stage of the
+path over the same few seconds and says where input stops.
+
+The stalled state (measured once: the 96546th interrupt since boot, 27 minutes after a resume, with the pen hovering):
+
+| Seen | Value |
+|---|---|
+| 8 s of rubbing the screen and moving the pen | ithc interrupts 0, hidraw 0 bytes, daemon reports 0 |
+| `dma_rx[1]` control / head / tail (`0x120c`) | `0x29` (ENABLE, IRQ_ERROR, IRQ_DATA) / `0x0b` / `0x0b`: all 16 buffers of the ring are full |
+| `dma_rx[1]` status (`0x1210`) | `0x29`: ERROR and HAVE_DATA still set, ENABLED cleared |
+| `error_status`, `error_flags`, kernel log | 0, no ithc lines |
+| Interrupt thread `irq/175-ithc` | Waiting in `irq_thread`. Run count 96545 = the interrupt count. Its last run was the moment of the stall (`exec_start` in `/proc/PID/sched`) |
+| Counters `0x10e8`, `0x12a4` | Still rise when the screen is touched: the touch IC keeps sending and the THC has nowhere to put it |
+| PCI, `control_bits` | D0, NRESET and READY: the controller is alive |
+
+One interrupt did not arrive. With a status bit already set the THC raised no further MSI, and once the ring was full RX DMA stopped.
+The driver had no path that noticed this state. Why the interrupt was missed is unknown. `ithc_process` clears the status and then reads
+the head, so the driver itself does not lose data that arrives while it processes. If the THC sets a bit again at the moment the driver
+clears it, the status stays pending without a new edge (an assumption that matches the state seen).
+
+Tried in the stalled state (measured):
+
+| Done | Result |
+|---|---|
+| GET_FEATURE 5 through hidraw | `ETIMEDOUT` after 1.06 s. DMA TX ends without an error (RX is off, so only the response is not received). No interrupt |
+| Clearing and setting the interrupt enable bits (`0x28`) of `dma_rx[1].control`, status left as it was | The interrupt comes again. The driver processes the 16 buffers (daemon reports +16), the THC sets ENABLED again by itself (`status 0x101`) and touch and pen go on without a reset or a daemon restart |
+
+- On a kernel without patch 0033, [`tools/linux/ithc-rearm.sh`](../tools/linux/ithc-rearm.sh) does the clearing and setting above. A suspend
+  also clears it (ithc brings the device up from scratch).
+- Patch 0033 reads the status again after processing and repeats while something is pending. A deferrable timer also looks at the
+  status every 500 ms; when data is pending and the interrupt thread has not run since the previous check, it wakes the thread and logs
+  `rx data pending without an interrupt`. The device raises no interrupts while idle (0 in 8 s), so a check tied to the last interrupt
+  would miss an interrupt lost on the first input after a pause.
+- Test: [`tools/linux/ithc-miss-test.sh`](../tools/linux/ithc-miss-test.sh) clears the interrupt enable bits of `dma_rx[1].control`, which
+  makes the THC miss every interrupt. With 0033 loaded as a module, input went on at 16 reports about every second while the interrupt
+  count stood still (for example 378065 → 378193 in 10 s), with one warning line a second; after the bits were set again the status
+  read `0x101`. Normal input logs no warning. Whether 0033 catches a real stall has not been seen yet: if the line shows up at a stall,
+  the interrupt was lost on its way to the CPU; if it never shows up and no stall happens, the race at clearing the status is the
+  likelier cause.
+- Whether the helper's Feature 9 write to the digitizer (pen feedback) coincided with the stall is unknown: the time of each write is not
+  logged.
