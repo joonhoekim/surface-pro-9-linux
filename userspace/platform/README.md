@@ -55,6 +55,7 @@ A PipeWire filter-chain protects the speakers. Each stage rests on a measurement
 | High-pass | 2 stages of 2nd-order HPF at 50 Hz, Q 0.707 (4th order, −6 dB at 50 Hz) | Below about 60 Hz the speakers return a fundamental 41–55 dB under the 400 Hz level, with THD 8–60 % | built-in `bq_highpass` |
 | Cut | Peak −6 dB @ 3700 Hz, Q 2.5 | Each speaker alone rises between 3.4 and 4.2 kHz to 7–8 dB above its 2.7 kHz level (left 3.6 kHz, right 4.0 kHz), with THD 3.5–9 % there against 1–2 % at 2.7 kHz | built-in `bq_peaking` |
 | Output limiter | −1 dBFS, release 10 ms (1 dB margin for inter-sample peaks) | — | LADSPA `fastLookaheadLimiter` (swh-plugins) |
+| Endpoint volume | The first stage takes the sink volume in place of the stream's software volume and applies a gain of s^1.7 (s = the percentage volume controls show, the cube root of the channel volume) | The Windows speaker endpoint's slider scale, within 0.1 dB from 20 to 100 %; 0 % is silent ([audio.md](../../docs/research/gaps/audio.md) G9) | filter-chain `capture.volumes`, built-in `log`/`exp`/`linear` |
 
 Measured with this configuration: digital transfer 40 Hz −10.7, 50 Hz −5.9, 100 Hz −0.5, 1 kHz −0.1, 3.6–3.8 kHz −5.9, 10 kHz −0.1 dB; around 3.7 kHz the recorded THD of each speaker roughly halves. The 100 Hz–1 kHz range is not held down, and how it sounds is not yet checked by listening.
 
