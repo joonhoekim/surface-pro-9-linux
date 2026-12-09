@@ -191,7 +191,7 @@ export default function Home({ lang }: { lang: Lang }) {
         </ul>
         <ul className="hw-grid">
           {hardware.map((h) => (
-            <li key={h.name} className={`hw-item v-${h.kind}-edge`}>
+            <li key={h.name} className="hw-item">
               <span className={`swatch v-${h.kind}`} aria-hidden="true" />
               <span className="hw-name">{h.name}</span>
               <span className="hw-verdict">

@@ -488,9 +488,8 @@ img {
   align-content: start;
   column-gap: 0.55rem;
   row-gap: 0.15rem;
-  padding: 0.65rem 0.85rem;
+  padding: 0.75rem 0.9rem;
   border: 1px solid var(--border);
-  border-left-width: 4px;
   border-radius: var(--radius);
 }
 .hw-item .swatch {
@@ -507,11 +506,6 @@ img {
   font-size: 0.9rem;
   line-height: 1.4;
 }
-.v-works-edge { border-left-color: var(--c-works); }
-.v-caveat-edge { border-left-color: var(--c-caveat); }
-.v-partial-edge { border-left-color: var(--c-partial); }
-.v-broken-edge { border-left-color: var(--c-broken); }
-.v-unverified-edge { border-left-color: var(--c-unverified); }
 
 /* tests: one bar per area of the test plan */
 .test-areas {
