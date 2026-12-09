@@ -1,4 +1,4 @@
-<!-- source-blob: 41f1615f9019 -->
+<!-- source-blob: 47e1c852b36b -->
 # 출처
 
 `patches/`의 패치마다 어디서 왔는지 적는다. 시리즈는 아래 base 위에 `git am`으로 적용한다.
@@ -62,14 +62,15 @@ linux-surface/kernel 풀 리퀘스트에서 가져온 패치에는 `Link:`가 �
 | 0032 | platform/x86/intel/pmc: Show substate requirements on Tiger Lake and Alder Lake-L | Joonhoe Kim | local, 업스트림 후보. `_DSM` `57a6512e` 함수 1의 192바이트(모드 8개 × 맵 6개)는 이미 읽고 있었지만 debugfs 파일의 fops가 NULL이었다. 0001–0031 커널에 모듈로 올렸을 때(측정): S0i3.0은 S0i2.0에 더해 MainPLL, Fast XTAL, XTAL USB2PLL 꺼짐, ADSP D3, CNVi와 ISH 요청을 요구한다 | [standby.md](../docs/research/control/standby.ko.md) 12장 |
 | 0033 | HID: ithc: Recover when an RX interrupt is missed | Joonhoe Kim. linux-surface `0006-ithc.patch`의 `ithc-main.c` 위에 얹는다 | local, 미확인. 멈춘 상태(status pending, 링 버퍼 가득 참, 인터럽트 수가 그대로)와 인터럽트 enable 비트를 지웠다 다시 켜면 입력이 돌아온다는 것은 실기에서 한 번 측정했다. 인터럽트를 왜 놓쳤는지는 모른다. 0001–0032 커널에 모듈로 올렸을 때(측정): THC가 모든 인터럽트를 놓치도록 인터럽트 enable 비트를 지운 상태에서(`tools/linux/ithc-miss-test.sh`) 인터럽트 0개로 약 1초마다 리포트 16개씩 입력이 이어졌고, 기기가 유휴였다가 시작된 입력도 마찬가지였다. 일반 입력 중에는 경고가 없다. 실제 멈춤을 잡아내는 것은 아직 보지 못했다 | [digitizerd.md](../docs/digitizerd.ko.md) 14장 |
 | 0034 | media: i2c: ov5693: fix horizontal flip polarity and Bayer phase | Jakob Berg Jespersen, linux-media "Surface Pro 7+ camera flip fixes" v2 2/2([lkml.iu.edu 2607.3/11065](https://lkml.iu.edu/2607.3/11065.html)). 아카이브가 주소를 가리므로 `From:`과 태그의 주소는 가려진 채로 둔다 | pending (linux-media 리스트. 적용되었는지는 확인하지 않음). 여기서 측정한 것과 원인이 같다(전면 영상이 좌우로 뒤집힘, `HFLIP` 극성). Surface Pro 9에서는 아직 시험하지 않았다 | [camera.md](../docs/research/gaps/camera.ko.md) 6.6 |
-| 0035 | media: ipu-bridge: Set the dw9800k prescale for SSDB VCM type 0x11 | Joonhoe Kim | local, 미확인. 0x60은 윈도우 카메라 드라이버가 VCM을 초기화하는 값이다. 내장 마이크로 녹음하면서 레지스터를 직접 써서 비교했다(점프 45–47 → 31 dB, 50 걸음 32–35 → 3–4 dB). 패치한 커널에서는 아직 시험하지 않았다 | [camera.md](../docs/research/gaps/camera.ko.md) 6.6 |
+| 0035 | media: ipu-bridge: Set the dw9800k prescale for SSDB VCM type 0x11 | Joonhoe Kim | local, 확인됨: 이 패치로 드라이버가 레지스터 0x07에 0x60을 쓰고, 렌즈 소음은 점프 30 dB, 50 걸음 3 dB로 레지스터를 손으로 썼을 때와 같다. 0x60은 윈도우 카메라 드라이버가 VCM을 초기화하는 값이다. 내장 마이크로 녹음하면서 레지스터를 직접 써서 비교했다(점프 45–47 → 31 dB, 50 걸음 32–35 → 3–4 dB) | [camera.md](../docs/research/gaps/camera.ko.md) 6.6 |
+| 0036 | media: i2c: dw9719: Park the lens slowly on suspend | Joonhoe Kim | local, 미확인. 16씩 1 ms 간격으로 내려놓으면 렌즈가 끝에 부딪혀 내장 마이크에서 실내 잡음보다 약 40 dB 크다(0035와 함께 측정). 대신 간격을 10 ms로 한다 | [camera.md](../docs/research/gaps/camera.ko.md) |
 
 ## DKMS
 
 linux-surface가 패키지로 내는 커널용 DKMS 모듈로 어느 패치를 내보내는지([dkms/](../dkms/README.ko.md)), 무엇을
 확인했는지. 0007은 내보내지 않는다(필요 없음: `ucsi_surface_hid`가 generic HID 그룹에 매치된다). 0014는 내보내지
 않는다(i915를 다시 빌드하게 된다. NixOS 밖에서는 플랫폼 구성요소 `psr`가 대신한다). 0023과 0024는
-별도 패키지 `sp9-dkms-bluetooth`이고, 0027–0031(IR 카메라, IPU6 캡처 경로)은 아직 내보내지 않으며(IR 카메라는 이 저장소의 커널이 필요하다), 0032는 내보내지 않고(debugfs 파일뿐), 0034와 0035는 아직 내보내지 않는다(실기에서 시험하지 않음). 나머지는 모두 `sp9-dkms`에 있다. `ithc` 모듈의 0033은 컨테이너에서만 시험했고 실기에서 `sp9-dkms`로 올리지 않았다. linux-surface `debian-7.3.4-2`
+별도 패키지 `sp9-dkms-bluetooth`이고, 0027–0031(IR 카메라, IPU6 캡처 경로)은 아직 내보내지 않으며(IR 카메라는 이 저장소의 커널이 필요하다), 0032는 내보내지 않고(debugfs 파일뿐), 0034–0036은 아직 내보내지 않는다. 나머지는 모두 `sp9-dkms`에 있다. `ithc` 모듈의 0033은 컨테이너에서만 시험했고 실기에서 `sp9-dkms`로 올리지 않았다. linux-surface `debian-7.3.4-2`
 (`7.3.4-2-surface`)와 `arch-7.3.4-2`(`7.3.4-arch1-2-surface`)에서 생성했고, 모든 패치가 그 릴리스들의
 파일에 fuzz 없이 적용되었다. 7.3.5부터의 linux-surface 릴리스(`debian-7.3.5-1`, `debian-7.3.6-1`, `arch-7.3.5-1`)는 어댑터 정격을 스스로 읽고(`dptf/adapter_rating_mw`, `has_dptf` 속성이 있는 기기에서) Surface Pro 9에 고유한 레지스트리 그룹을 준다: 거기서는 0010을 건너뛰고 0012를 `dkms/patches/0012-registry-sp9-dptf.patch`로 적용한다. 그 릴리스들은 CI에서 생성하고 컨테이너에서 시험만 했으며 실기에서 올리지 않았다. 그 릴리스들의 linux-surface 자체 헤더와 커널
 패키지에 대해 rootless 컨테이너에서 빌드하고 확인했다. 실기에서는 Ubuntu 26.04, `7.3.4-2-surface`, Secure Boot 꺼짐 상태에서 DKMS가 빌드한 모듈 12개가
