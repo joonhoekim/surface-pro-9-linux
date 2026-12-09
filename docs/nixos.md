@@ -400,7 +400,10 @@ The reference is not the repository but **the derivation of the booted kernel**
   when `dev` has it (for module BTF). `dev` is built together with the kernel but is not in the system closure, so
   garbage collection can remove it. `$KDEV/kernel-dev` is a GC root; to keep it from the start, add
   `system.extraDependencies = [ config.boot.kernelPackages.kernel.dev ];` to the host.
-  Recreating it after it was removed is a full kernel build, so the script stops unless `KDEV_REBUILD_DEV=1`.
+  When it was removed, the tree is made from `/proc/config.gz`, without `Module.symvers` and `vmlinux`: modpost only warns about
+  undefined symbols (`KBUILD_MODPOST_WARN=1`), and the `.ko` lists no dependencies and carries no BTF. On a kernel with MODVERSIONS
+  or RANDSTRUCT on, modules made that way would not match, so the script stops; recreating `dev` is then a full kernel build and needs
+  `KDEV_REBUILD_DEV=1`.
 - Checks (any mismatch stops the script): the derivation's `out` = `/run/booted-system/kernel`, `uname -r`,
   `/proc/config.gz` = the `.config` in `dev`, `CONFIG_CC_VERSION_TEXT` = the shell's `gcc --version`, `.config`
   unchanged after `modules_prepare`, `kernel.release` = `uname -r`.
