@@ -1,4 +1,4 @@
-<!-- source-blob: e26fc47da16b -->
+<!-- source-blob: 7d726ad57aa3 -->
 # kernel/
 
 고정된 base 위에 얹는 패치 시리즈다. 커널 포크는 없다. base를 받아 linux-surface 시리즈와
@@ -157,7 +157,7 @@ sp9 커널이 멈추면 전원 버튼을 10초 눌러 기기를 끈다. 다시 �
 | 카메라: IR (VD55G0) | 0027–0031 | `SMO55F0`의 ipu-bridge 항목(CSI-2 포트 3, 레인 하나), linux-surface/kernel#164에서 손본 ST의 VD55G0 드라이버에 Surface Pro 9의 전원 레일과 reset 변경을 더한 것, 그리고 Surface Pro 9에서 IR 조명(센서 GPIO 1을 strobe로, 노출은 프레임의 60 % 아래로 유지)과 기본 10비트 출력. 0030은 모든 IPU6 센서에 대해 IPU6 입력 시스템을 바꾸고(packed와 8비트 형식을 SoC raw 핀으로 보내 이 기기에서 잘리던 것을 없앤다), 0031은 8비트 형식을 다시 내놓는다. 0027은 0028과 함께만 들어간다 |
 | 카메라: 전면 방향 | 0034 | 리스트의 패치(Jakob Berg Jespersen). ov5693 `HFLIP` 컨트롤의 극성을 바로잡고, 좌우 반전일 때 출력 창을 한 열 옮겨 베이어 위상이 맞게 한다. 이 패치 전에는 libcamera가 180° 회전을 보정하면 전면 영상이 좌우로 뒤집혀 나왔다 |
 | 카메라: 렌즈 소음 | 0035 | ipu-bridge가 SSDB VCM type 0x11의 VCM 노드에 `dongwoon,vcm-prescale = 0x60`(윈도우 값)을 준다. dw9719 기본값 0x10에서는 움직일 때마다 렌즈가 울린다 |
-| 카메라: 카메라를 끌 때 렌즈가 부딪히는 소리 | 0036 | dw9719가 절전으로 갈 때 렌즈를 10 ms 간격으로 내려놓는다. 1 ms 간격이면 렌즈가 끝에 부딪혀 내장 마이크에서 실내 잡음보다 약 40 dB 크다 |
+| 카메라: 카메라를 켜고 끌 때 렌즈가 부딪히는 소리 | 0036 | dw9719가 절전으로 갈 때와 깨어날 때 렌즈를 10 ms 간격으로 움직인다. 1 ms 간격이면 렌즈가 부딪혀 내장 마이크에서 실내 잡음보다 40–45 dB 크다 |
 | 카메라: 후면 VCM 생성 | 0022 | ov13858 probe가 subdev를 등록하기 전에 runtime PM을 켠다. VCM 생성 작업이 센서를 깨우다 -EACCES로 실패해 렌즈 장치 없이 부팅되는 일을 막는다 |
 | Bluetooth: LE legacy OOB 페어링 | 0023 | 대역 외로 받은 Temporary Key를 쓰는 LE legacy 페어링: Add Remote OOB Data의 확장 형식에서 `hash192`로 준 16 B를 TK로 쓴다(Type Cover 펜 슬롯을 통한 Slim Pen 2의 결합). 이 페어링에서 호스트는 자기 identity key도 내놓는다. 그것을 받지 못한 펜은 재연결을 위한 광고를 하지 않는다. 상대에 대해 TK가 저장되어 있는 동안 그것을 쓰지 않을 페어링은 Just Works로 물러나지 않고 거부한다(OOB Not Available). 그 TK로 페어링이 끝나면 TK를 버린다. 기기에서 확인했다. 처음에는 올린 모듈로, 그다음 이 패치로 빌드해 부팅한 커널에서: LTK와 IRK가 저장된 커버 결합, 펜의 유휴 끊김 뒤 재연결. 거부는 부팅한 커널에서 `btmon`으로 확인했다. responder 경로와 Secure Connections OOB 데이터가 있는 경로는 컴파일 시험만 했다 |
 | Bluetooth: 다시 페어링한 장치의 재연결 | 0024 | 장치를 다시 페어링해 IRK가 바뀌면 컨트롤러 resolving list의 항목을 바꾼다. 이것이 없으면 같은 부팅에서 다시 본딩한 장치(Slim Pen 2)는 컨트롤러가 풀 수 없는 주소로 광고하고, 어댑터 전원을 껐다 켤 때까지 재연결되지 않는다. 이 패치로 빌드한 커널에서 확인했다 |

@@ -1,4 +1,4 @@
-<!-- source-blob: 47e1c852b36b -->
+<!-- source-blob: 721191f9ac0b -->
 # 출처
 
 `patches/`의 패치마다 어디서 왔는지 적는다. 시리즈는 아래 base 위에 `git am`으로 적용한다.
@@ -63,7 +63,7 @@ linux-surface/kernel 풀 리퀘스트에서 가져온 패치에는 `Link:`가 �
 | 0033 | HID: ithc: Recover when an RX interrupt is missed | Joonhoe Kim. linux-surface `0006-ithc.patch`의 `ithc-main.c` 위에 얹는다 | local, 미확인. 멈춘 상태(status pending, 링 버퍼 가득 참, 인터럽트 수가 그대로)와 인터럽트 enable 비트를 지웠다 다시 켜면 입력이 돌아온다는 것은 실기에서 한 번 측정했다. 인터럽트를 왜 놓쳤는지는 모른다. 0001–0032 커널에 모듈로 올렸을 때(측정): THC가 모든 인터럽트를 놓치도록 인터럽트 enable 비트를 지운 상태에서(`tools/linux/ithc-miss-test.sh`) 인터럽트 0개로 약 1초마다 리포트 16개씩 입력이 이어졌고, 기기가 유휴였다가 시작된 입력도 마찬가지였다. 일반 입력 중에는 경고가 없다. 실제 멈춤을 잡아내는 것은 아직 보지 못했다 | [digitizerd.md](../docs/digitizerd.ko.md) 14장 |
 | 0034 | media: i2c: ov5693: fix horizontal flip polarity and Bayer phase | Jakob Berg Jespersen, linux-media "Surface Pro 7+ camera flip fixes" v2 2/2([lkml.iu.edu 2607.3/11065](https://lkml.iu.edu/2607.3/11065.html)). 아카이브가 주소를 가리므로 `From:`과 태그의 주소는 가려진 채로 둔다 | pending (linux-media 리스트. 적용되었는지는 확인하지 않음). 여기서 측정한 것과 원인이 같다(전면 영상이 좌우로 뒤집힘, `HFLIP` 극성). Surface Pro 9에서는 아직 시험하지 않았다 | [camera.md](../docs/research/gaps/camera.ko.md) 6.6 |
 | 0035 | media: ipu-bridge: Set the dw9800k prescale for SSDB VCM type 0x11 | Joonhoe Kim | local, 확인됨: 이 패치로 드라이버가 레지스터 0x07에 0x60을 쓰고, 렌즈 소음은 점프 30 dB, 50 걸음 3 dB로 레지스터를 손으로 썼을 때와 같다. 0x60은 윈도우 카메라 드라이버가 VCM을 초기화하는 값이다. 내장 마이크로 녹음하면서 레지스터를 직접 써서 비교했다(점프 45–47 → 31 dB, 50 걸음 32–35 → 3–4 dB) | [camera.md](../docs/research/gaps/camera.ko.md) 6.6 |
-| 0036 | media: i2c: dw9719: Park the lens slowly on suspend | Joonhoe Kim | local, 미확인. 16씩 1 ms 간격으로 내려놓으면 렌즈가 끝에 부딪혀 내장 마이크에서 실내 잡음보다 약 40 dB 크다(0035와 함께 측정). 대신 간격을 10 ms로 한다 | [camera.md](../docs/research/gaps/camera.ko.md) |
+| 0036 | media: i2c: dw9719: Move the lens slowly on suspend and resume | Joonhoe Kim | local, 일부 확인. 절전으로 갈 때 쉼 위치로 내리고 깨어날 때 초점 위치로 되돌리며 렌즈를 16씩 1 ms 간격으로 움직이면 렌즈가 부딪혀 내장 마이크에서 실내 잡음보다 40–45 dB 크다(0035와 함께 측정). 대신 간격을 10 ms로 한다. 절전 쪽만 바꾼 첫 판은 내리는 소리를 10–17 dB로 줄였다 | [camera.md](../docs/research/gaps/camera.ko.md) |
 
 ## DKMS
 
