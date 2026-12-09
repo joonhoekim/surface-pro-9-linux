@@ -135,6 +135,7 @@ Capture with `cam` (libcamera-tools). Use the names from the output of `cam -l`.
 | AUD-4 | Calls | mixed: the call | [audio](research/gaps/audio.md) G5 | Test a video call application with the echo-cancel source (while the speakers play) | The other party hears no echo |
 | AUD-5 | Bluetooth audio | manual | [audio](research/gaps/audio.md) test 9 | A2DP playback, HFP call microphone | Both produce sound |
 | AUD-6 | External monitor audio | manual | [audio](research/gaps/audio.md) test 9 | Play through the speakers of a USB-C DP/HDMI monitor | Sound is produced |
+| AUD-7 | Speaker volume scale | mixed: listening at low volume | [audio](research/gaps/audio.md) G9 | `tools/linux/volume-curve.py`: digital gain and a recorded 1 kHz tone at volume 5–100 %; the low end with the volume keys by ear | Within 1 dB of the Windows table ([windows-volume-curve.txt](reference/audio/windows-volume-curve.txt)) from 20 to 100 %; audible in a quiet room at 25 % |
 
 ## Display (DSP)
 

@@ -452,7 +452,7 @@ firmware sets is already the one the optional codec pin patch writes, so the pat
 ### Speakers
 
 Verdict: works; the speaker filter does not limit the 100 Hz–1 kHz range (measured, below and
-[research/gaps/audio.md](research/gaps/audio.md) G4). Tests: AUD-1 pass, AUD-2 pass.
+[research/gaps/audio.md](research/gaps/audio.md) G4). Tests: AUD-1 pass, AUD-2 pass, AUD-7 partial.
 
 - **Measured** (by recording with the internal microphones). Left and right each produce sound and sit on
   opposite sides; both speakers have the same polarity. Playing the left channel arrives first and louder on
@@ -464,6 +464,11 @@ Verdict: works; the speaker filter does not limit the 100 Hz–1 kHz range (meas
 - **Observed**, with the current filter. Music at 25, 50, 75 and 100 % volume has no audible distortion, and
   left and right are correct (`speaker-test`, AUD-1). Switching the filter off and on at 100 % makes no large
   audible difference; the filter makes nothing worse (AUD-2).[^speaker-listen]
+- **Measured, not yet installed: volume scale.** PipeWire's cubic volume makes the lower half of the slider
+  almost inaudible (50 % = −18.1 dB, where Windows gives −10.3 dB). The filter now takes the volume itself and
+  applies the Windows slider scale; run as a separate PipeWire instance it is within 0.1 dB of the Windows table
+  from 20 to 100 % on the digital path, and recordings at 1 kHz follow it (AUD-7,
+  [audio.md](research/gaps/audio.md) G9). Not yet checked on an installed system or by listening.
 - **Responsible.** Option `speakers.enable`: the PipeWire filter chain
   [`60-sp9-speakers.conf`](../userspace/platform/pipewire/pipewire.conf.d/60-sp9-speakers.conf) (high-pass,
   a cut at 3.7 kHz, limiter; each stage rests on a measurement of this device), the WirePlumber rule
