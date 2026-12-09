@@ -45,7 +45,7 @@ missing column). Adapt the reader or the document; a page with wrong numbers is 
   to the heading at the same place there: the headings of a pair correspond one to one, in the same order. From a
   document that has no Korean file yet it goes to the Korean landing page.
 - A document without its Korean file is rendered in English only. The Korean navigation lists it, marked "English",
-  and its page says so. `check` fails, naming it.
+  and its page says so. `check` warns, naming it.
 - The headings, tables, lists and code blocks of a translation correspond to those of its English file; links in it
   point at the `.ko.md` files, and fragments at the Korean headings.
 

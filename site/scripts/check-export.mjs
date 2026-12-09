@@ -186,12 +186,12 @@ if (stale.length) {
   for (const e of stale) console.warn(`  ${e}`);
 }
 if (missing.length) {
-  console.error(`check-export: ${missing.length} document(s) without a Korean translation`);
-  for (const e of missing) console.error(`  ${e}`);
+  console.warn(`check-export: ${missing.length} document(s) without a Korean translation (shown in English)`);
+  for (const e of missing) console.warn(`  ${e}`);
 }
 if (errors.length) {
   console.error(`check-export: ${errors.length} problem(s)`);
   for (const e of errors) console.error(`  ${e}`);
 }
-if (missing.length || errors.length) process.exit(1);
+if (errors.length) process.exit(1);
 console.log("check-export: clean");
