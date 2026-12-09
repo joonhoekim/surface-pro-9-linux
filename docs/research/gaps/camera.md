@@ -524,3 +524,22 @@ The first climbing version started while the exposure was still rising, misread 
 
 Still apart: noise (two to four times that of Windows) and the rear level; the colour was matched on one scene per camera only.
 
+
+### 6.8 Noise and detail (libcamera patches 0022–0027)
+
+Three independent reviews (noise, detail and focus, tone and colour) each pointed at causes; the changes below are those that measured
+better. Rear camera, 1920x1080, the frame at 6.0 s.
+
+| Symptom | Cause | Change | Result |
+|---|---|---|---|
+| Green and magenta blotches | After the colour correction the chroma noise is coarse, a few to sixteen pixels wide (an eighth of the size lowers it only 1.8 times), and the chroma filter was 9x9 | 0022: the chroma is filtered on mipmap level 2 (4x4 means) of the denoise input, guided by the luma of the output pixel | Chroma noise of the image reduced 4 times: 0.05 → 0.004 (Windows 0.004) |
+| Colour ratios pulled towards 1, brightness overestimated | The white balance and exposure statistics counted the flare the shaders subtract as signal, and took the lens shading gain as the arithmetic mean of the table (rear green 2.19); a uniform scene is raised by the harmonic mean (1.88) | 0023 | B/G 0.910 → 0.919 (Windows 0.936), Y +9%. Without the red factor of the tuning R/G was 1.009 and B/G 0.973, worse, so the factor stays |
+| Luma noise twice that of Windows | Spatial filters only | 0024, 0025: a temporal filter that averages with the previous output (weight 0.35 for the new frame) and keeps the new frame where the two differ by more than 1–3 times the noise | Frame to frame noise Y 0.0106 → 0.0069, R−G 0.0119 → 0.0063. A hand waved in front of the camera leaves no trail (only the motion blur of the 50 ms exposure) |
+| Dark and bright dots (about 4000 in a front camera frame, 5 in the Windows one) | Mostly the unsharp mask raising noise peaks (28 with no sharpening), some defective pixels (30% at the same place in two frames) | 0026: the luma of a pixel stays within the range of its 8 neighbours, the sharpening overshoot within 30% of that range | No visible dots |
+| Soft detail | 1920x1080 was captured in the 2112x1188 mode that skips pixels (focus was right: lens position 523, Windows 501–535) | 0027: the largest sensor mode with the GPU software ISP | Tenengrad 0.091 → 0.150 (Windows 0.215), still 20 fps |
+
+When a local build is given `LIBCAMERA_IPA_CONFIG_PATH`, the tuning files must be in a `softisp/` directory below it; otherwise
+libcamera reads the tuning files of the source tree without a warning.
+
+The tone curve (Windows lowers the blacks and raises the mid tones by about 1 EV) was left alone: fitted on one scene it would not
+hold for others. Still apart: rear brightness (Y 0.47–0.50, Windows 0.54), detail (tenengrad 0.15, Windows 0.22) and luma noise.
