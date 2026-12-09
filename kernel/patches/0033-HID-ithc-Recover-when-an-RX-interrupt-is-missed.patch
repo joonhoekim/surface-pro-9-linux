@@ -1,0 +1,179 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Joonhoe Kim <26rote@gmail.com>
+Date: Tue, 8 Dec 2026 21:38:20 +0900
+Subject: [PATCH] HID: ithc: Recover when an RX interrupt is missed
+
+On the Surface Pro 9 (045E:0C52, legacy mode) touch and pen input
+stopped while the pen was hovering, after about 96000 interrupts since
+boot and without any message from the driver. The device was found in
+this state:
+
+  dma_rx[1].control  0x29  (ENABLE | IRQ_ERROR | IRQ_DATA)
+  dma_rx[1].head     0x0b
+  dma_rx[1].tail     0x0b  (ring buffer full, 16 buffers)
+  dma_rx[1].status   0x29  (ERROR | HAVE_DATA, ENABLED cleared)
+  error_status, error_flags  0
+
+The interrupt thread was idle and its run count matched the interrupt
+count: one interrupt did not arrive, HAVE_DATA stayed set, and with a
+status bit already pending the THC raised no further MSI. The touch IC
+kept sending until the ring buffer was full, then RX DMA stopped.
+
+Clearing and setting IRQ_ERROR | IRQ_DATA in dma_rx[1].control through
+debugfs, with the status left as it was, raised the interrupt again.
+The driver then processed the 16 buffers, the THC set ENABLED again by
+itself and input continued without a reset.
+
+Why the interrupt was missed is not known. ithc_process() clears the
+status bits and then reads the head index, so data that arrives during
+processing is not lost by the driver itself. A status bit that the THC
+sets at the moment the driver clears it would leave the status pending
+without a new edge, which matches what was seen.
+
+Check the status again after processing and repeat while something is
+pending, so that ithc_process() only returns with the status clear.
+As a second line, check the status every 500 ms from a deferrable
+timer and wake the interrupt thread when data is pending and the
+thread has not run since the previous check. That also covers an
+interrupt that is lost between the THC and the CPU, including the
+first one after the device has been idle, and reports it. Being
+deferrable, the timer does not wake an idle CPU.
+
+Signed-off-by: Joonhoe Kim <26rote@gmail.com>
+---
+ drivers/hid/ithc/ithc-main.c | 60 ++++++++++++++++++++++++++++--------
+ drivers/hid/ithc/ithc.h      |  2 ++
+ 2 files changed, 50 insertions(+), 12 deletions(-)
+
+diff --git a/drivers/hid/ithc/ithc-main.c b/drivers/hid/ithc/ithc-main.c
+index 094d878d6..649259e03 100644
+--- a/drivers/hid/ithc/ithc-main.c
++++ b/drivers/hid/ithc/ithc-main.c
+@@ -84,12 +84,35 @@ static void ithc_clear_interrupts(struct ithc *ithc)
+ 		&ithc->regs->dma_tx.status);
+ }
+ 
++#define ITHC_RX_CHECK_MS 500
++
++static bool ithc_dma_rx_pending(struct ithc *ithc, unsigned int channel)
++{
++	return (readl(&ithc->regs->dma_rx[channel].status) &
++		(DMA_RX_STATUS_ERROR | DMA_RX_STATUS_HAVE_DATA)) != 0;
++}
++
+ static void ithc_idle_timer_callback(struct timer_list *t)
+ {
+ 	struct ithc *ithc = container_of(t, struct ithc, idle_timer);
+ 	ithc_set_ltr_idle(ithc);
+ }
+ 
++// The THC raises its MSI only when a status bit becomes pending. If that interrupt is missed,
++// the bits stay set and no further interrupt comes. Deferrable: it must not wake an idle CPU.
++static void ithc_rx_check_timer_callback(struct timer_list *t)
++{
++	struct ithc *ithc = container_of(t, struct ithc, rx_check_timer);
++
++	if (!xchg(&ithc->irq_seen, false) &&
++		((ithc_use_rx0 && ithc_dma_rx_pending(ithc, 0)) ||
++		 (ithc_use_rx1 && ithc_dma_rx_pending(ithc, 1)))) {
++		dev_warn_ratelimited(&ithc->pci->dev, "rx data pending without an interrupt, processing it\n");
++		irq_wake_thread(ithc->irq, ithc);
++	}
++	mod_timer(&ithc->rx_check_timer, jiffies + msecs_to_jiffies(ITHC_RX_CHECK_MS));
++}
++
+ static void ithc_process(struct ithc *ithc)
+ {
+ 	ithc_log_regs(ithc);
+@@ -98,8 +121,8 @@ static void ithc_process(struct ithc *ithc)
+ 	// It does not appear to automatically go back to idle, so we switch it back after a delay.
+ 	mod_timer(&ithc->idle_timer, jiffies + msecs_to_jiffies(ithc_idle_delay_ms));
+ 
+-	bool rx0 = ithc_use_rx0 && (readl(&ithc->regs->dma_rx[0].status) & (DMA_RX_STATUS_ERROR | DMA_RX_STATUS_HAVE_DATA)) != 0;
+-	bool rx1 = ithc_use_rx1 && (readl(&ithc->regs->dma_rx[1].status) & (DMA_RX_STATUS_ERROR | DMA_RX_STATUS_HAVE_DATA)) != 0;
++	bool rx0 = ithc_use_rx0 && ithc_dma_rx_pending(ithc, 0);
++	bool rx1 = ithc_use_rx1 && ithc_dma_rx_pending(ithc, 1);
+ 
+ 	// Read and clear error bits
+ 	u32 err = readl(&ithc->regs->error_flags);
+@@ -111,16 +134,23 @@ static void ithc_process(struct ithc *ithc)
+ 			pci_err(ithc->pci, "DMA RX timeout/error (try decreasing activeltr/idleltr if this happens frequently)\n");
+ 	}
+ 
+-	// Process DMA rx
+-	if (ithc_use_rx0) {
+-		ithc_clear_dma_rx_interrupts(ithc, 0);
+-		if (rx0)
+-			ithc_dma_rx(ithc, 0);
+-	}
+-	if (ithc_use_rx1) {
+-		ithc_clear_dma_rx_interrupts(ithc, 1);
+-		if (rx1)
+-			ithc_dma_rx(ithc, 1);
++	// Process DMA rx. A status bit that is set again while we clear it may not raise a new
++	// interrupt, so repeat until nothing is pending.
++	for (unsigned int pass = 0; pass < 32; pass++) {
++		if (ithc_use_rx0) {
++			ithc_clear_dma_rx_interrupts(ithc, 0);
++			if (rx0)
++				ithc_dma_rx(ithc, 0);
++		}
++		if (ithc_use_rx1) {
++			ithc_clear_dma_rx_interrupts(ithc, 1);
++			if (rx1)
++				ithc_dma_rx(ithc, 1);
++		}
++		rx0 = ithc_use_rx0 && ithc_dma_rx_pending(ithc, 0);
++		rx1 = ithc_use_rx1 && ithc_dma_rx_pending(ithc, 1);
++		if (!rx0 && !rx1)
++			break;
+ 	}
+ 
+ 	ithc_log_regs(ithc);
+@@ -135,6 +165,7 @@ static irqreturn_t ithc_interrupt_thread(int irq, void *arg)
+ 		readb(&ithc->regs->dma_rx[0].control), readl(&ithc->regs->dma_rx[0].status),
+ 		readb(&ithc->regs->dma_rx[1].control), readl(&ithc->regs->dma_rx[1].status),
+ 		readb(&ithc->regs->dma_tx.control), readl(&ithc->regs->dma_tx.status));
++	WRITE_ONCE(ithc->irq_seen, true);
+ 	ithc_process(ithc);
+ 	return IRQ_HANDLED;
+ }
+@@ -244,6 +275,7 @@ static void ithc_stop(void *res)
+ 	else
+ 		ithc_legacy_exit(ithc);
+ 	ithc_disable(ithc);
++	timer_shutdown_sync(&ithc->rx_check_timer);
+ 	timer_delete_sync(&ithc->idle_timer);
+ 
+ 	// Clear DMA config.
+@@ -316,6 +348,7 @@ static int ithc_start(struct pci_dev *pci)
+ 	CHECK_RET(ithc_dma_tx_init, ithc);
+ 
+ 	timer_setup(&ithc->idle_timer, ithc_idle_timer_callback, 0);
++	timer_setup(&ithc->rx_check_timer, ithc_rx_check_timer_callback, TIMER_DEFERRABLE);
+ 
+ 	// Add ithc_stop() callback AFTER setting up DMA buffers, so that polling/irqs/DMA are
+ 	// disabled BEFORE the buffers are freed.
+@@ -349,6 +382,9 @@ static int ithc_start(struct pci_dev *pci)
+ 
+ 	ithc_set_ltr_idle(ithc);
+ 
++	if (!ithc->poll_thread)
++		mod_timer(&ithc->rx_check_timer, jiffies + msecs_to_jiffies(ITHC_RX_CHECK_MS));
++
+ 	pci_dbg(pci, "started\n");
+ 	return 0;
+ }
+diff --git a/drivers/hid/ithc/ithc.h b/drivers/hid/ithc/ithc.h
+index aec320d4e..63e18fe47 100644
+--- a/drivers/hid/ithc/ithc.h
++++ b/drivers/hid/ithc/ithc.h
+@@ -68,6 +68,8 @@ struct ithc {
+ 	int irq;
+ 	struct task_struct *poll_thread;
+ 	struct timer_list idle_timer;
++	struct timer_list rx_check_timer;
++	bool irq_seen;
+ 
+ 	struct ithc_registers __iomem *regs;
+ 	struct ithc_registers *prev_regs; // for debugging

@@ -37,7 +37,7 @@ The NixOS path does not use this: it builds the whole kernel with all patches ([
 | `surface_aggregator_registry` | 0012 | `surface_aggregator_registry.c` | `0007-surface-sam` (Surface Laptop 7, Surface Pro 12 entries) |
 | `surface_platform_profile` | 0013 | `surface_platform_profile.c` | `0007-surface-sam` (fan power state; the `pm_prepare` return value fix that linux-surface added after the pin in [kernel/README.md](../kernel/README.md)) |
 | `hid-surface` | 0016, 0017 | `hid-surface.c` (from linux-surface), private `hid-ids.h` | `0015-hid-surface` (the driver itself) |
-| `ithc` | 0018 | the whole `drivers/hid/ithc/` with its `Kbuild` | `0006-ithc` (the driver itself) |
+| `ithc` | 0018, 0033 | the whole `drivers/hid/ithc/` with its `Kbuild` | `0006-ithc` (the driver itself) |
 | `bluetooth` (`sp9-dkms-bluetooth`) | 0023, 0024 | `net/bluetooth/*.c`, `*.h` and its `Makefile` without rfcomm, bnep, hidp, 6lowpan | none |
 
 The per-module definitions are in [`modules/`](modules/). Not shipped, and why:
