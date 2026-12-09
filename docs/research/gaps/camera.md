@@ -465,8 +465,7 @@ moved the lens while recording with the internal microphones (maximum level in 2
 Windows initialises the VCM with the same values as the Linux driver (ringing control 0x02=0x02, SAC mode 0x06=0x40; the Linux sequence
 is in [control/camera.md](../control/camera.md) section 2) except register 0x07, which it sets to 0x60. With 0x10 the SAC timing does not
 suit the module and the lens rings (inferred). The place to fix it is the VCM node ipu-bridge creates (1.6):
-`dongwoon,vcm-prescale = 0x60`. Patch 0035 does that; it has not been tested on
-a patched kernel yet (the values above were written to the register directly). The remaining sound comes from large moves: the Linux
+`dongwoon,vcm-prescale = 0x60`. Patch 0035 does that (tested in 6.7). The remaining sound comes from large moves: the Linux
 autofocus scans from the far end in steps of 50, and the driver lowers the lens at 1 ms intervals when it powers off (Windows: 10 ms
 intervals, 32 at a time).
 
@@ -481,5 +480,46 @@ of `ia_cmc_types.h` in Intel's ipu6-camera-bins ([`tools/linux/aiqb-dump.py`](..
 
 [`tools/linux/aiqb-tuning.py`](../../../tools/linux/aiqb-tuning.py) turns them into `Awb` `colourGains`, `Lsc` (17x17, UQ<2,6>) and `Ccm`
 of a SoftISP tuning YAML, which can be tried with `LIBCAMERA_IPA_CONFIG_PATH`. The LSC of libcamera 0.8.0 is UQ<2,6>, which clips at 4x,
-so the rear corners get too little gain. Whether the extracted values can be published in a tuning file was not decided; this
-repository's libcamera tuning files do not contain them.
+so the rear corners get too little gain. The tuning files of libcamera patch 0021 carry these values (6.7).
+
+### 6.7 The same scenes after kernel patches 0034 and 0035 and the software ISP changes
+
+**Kernel.** With 0034 (OV5693 HFLIP polarity) the front camera's `cam` output reads the right way round and has no magenta cast. With 0035
+the driver writes 0x60 to VCM register 0x07 (read back), and the lens noise is what 6.6 measured with the register written by hand: 30 dB
+for a jump, 3 dB for steps of 50 and of 7. Parking the lens when the camera stops was then the loudest sound, about 40 dB: patch 0036
+slows it down.
+
+**Software ISP** ([libcamera patches 0011–0021](../../../userspace/libcamera/README.md)). What the tests turned up:
+
+| Symptom | Cause | Change |
+|---|---|---|
+| Dark rear corners | LSC gains are UQ<2,6> (at most 4x); the rear corners need 7.5x | UQ<3,5> (at most 8x) |
+| With LSC the front image is too bright (mean 0.52 for a target of 0.4) | The statistics come before LSC, so the exposure regulation does not see the gain LSC adds | The histogram is stretched by the table's mean green gain |
+| With LSC the image turns yellow | The Windows LSC tables raise blue 5–7% less than green on average; the white balance statistics also come before LSC | The colour means are scaled by the table's mean gain per channel |
+| Lifted blacks, low contrast | Lens flare; the contrast curve acts on linear values | Flare taken from a histogram quantile is subtracted; the contrast curve moves after the gamma |
+| Noise 7–30 times that of Windows, soft detail | The software ISP has no noise reduction or sharpening | At the output size: a bilateral filter on the luma, a luma-guided chroma filter, an unsharp mask that keeps only detail above the noise; the strength follows the total gain and the LSC gain at each pixel |
+| Dark rear image (stuck at 33 ms × 15.5x) | The exposure is bound to the default frame length; digital gain is dropped | Vertical blanking grows up to the tuning's `maxFrameDuration` (33 ms, then gain to 6x, then 50 ms, then the rest of the gain), and the digital gain is applied with the colour gains |
+| Autofocus takes 2.3 s with long moves | It scans the whole range from the far end | It climbs from the current position in steps of 25, starts once the exposure has settled for 3 statistics frames, and takes contrast changes within 8% as noise |
+
+The first climbing version started while the exposure was still rising, misread the contrast drop of its first step and stopped at
+1 dioptre. With the fix it focuses at 3.0 dioptres in 0.67 s (5 steps); the old scan found 2.975.
+
+**Tuning** (patch 0021, built from the [`aiqb-tuning.py`](../../../tools/linux/aiqb-tuning.py) output):
+
+- White balance is Bayesian (a search along the light source curve). Against the white points Windows reports for the same scenes
+  (`meta_e7570c8f` in 6.5), the curve's red gains were 8.5% short on both cameras, so they are raised by that much. Why is not known.
+- Priors: 1.0 for 3800–5000 K, 0.7 for 3000 and 6500 K, 0.4 for 2300 and 8000 K. The software ISP statistics are one mean over the whole
+  image, close to grey world: the rear scene, mostly wooden floor, came out at 3577 K and cold (Windows 4014 K); with the priors 3804 K.
+- Exposure targets: 0.48 on the rear (Windows renders this scene brighter), 0.4 on the front.
+
+**Results** (1920x1080, the frame at 6.0 s; Windows / Linux before / now):
+
+| | Rear | Front |
+|---|---|---|
+| Mean level Y | 0.540 / 0.31 / 0.452 | 0.403 / 0.30 / 0.395 |
+| R/G | 1.044 / — / 1.036 | 0.993 / — / 0.999 |
+| B/G | 0.936 / — / 0.910 | 0.939 / — / 0.967 |
+| Noise | 0.0054 / 0.033 / 0.0110 | 0.0036 / 0.055 / 0.0147 |
+
+Still apart: noise (two to four times that of Windows) and the rear level; the colour was matched on one scene per camera only.
+
