@@ -49,6 +49,9 @@ a release fixes is the set of patches on them.
   shading tables, flare subtraction, contrast after the gamma, noise reduction and sharpening, a hill-climbing
   autofocus, exposures up to 50 ms with digital gain, and tuning files with the module calibration of the Windows
   driver ([camera.md](docs/research/gaps/camera.md) 6.7).
+- libcamera patches 0022–0027: chroma noise filtered on a mipmap level, flare and lens shading taken out of the
+  exposure and white balance statistics, a temporal noise filter, no dots from defective pixels and sharpening, and
+  the full sensor resolution for the GPU software ISP ([camera.md](docs/research/gaps/camera.md) 6.8).
 
 ### Changed
 
