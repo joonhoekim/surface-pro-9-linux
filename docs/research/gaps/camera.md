@@ -497,7 +497,9 @@ output at 512 is silent (7 dB) and stepping down from 512 by 16 every 10 ms is 1
 value first knocks (50–54 dB), with or without a wait after power-on. Patch 0037 reads the register after power-up and
 steps from there. Measured with [`tools/linux/vcm-onoff.py`](../../../tools/linux/vcm-onoff.py) (four starts and stops
 each, in a quieter room, so the dB figures are higher for the same sound): the start is 5–14 dB for focus position 523
-and 17–20 dB for 900, the stop 22–25 dB, the same loudness as before.
+and 17–20 dB for 900, the stop 22–25 dB, the same loudness as before. That was the module alone; a kernel built with 0037
+gives 3–7 dB in 18 of 19 starts at 523, 12–16 dB in four at 900, and 15–19 dB for the stop. The other start had 31 dB for
+130 ms, the lens or a noise in the room; it did not come back in the 15 starts after it.
 
 **Software ISP** ([libcamera patches 0011–0021](../../../userspace/libcamera/README.md)). What the tests turned up:
 
