@@ -1,0 +1,55 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Joonhoe Kim <26rote@gmail.com>
+Date: Thu, 10 Dec 2026 21:02:02 +0900
+Subject: [PATCH] media: i2c: dw9719: Start the resume ramp at the lens
+ position
+
+On resume the driver steps the lens up from current_focus % 16 as if it
+started at 0. After power-on the DW9800K current register reads 0x200,
+so the first write moves the coil current from 512 to near 0 at once.
+On a Surface Pro 9 the lens knocks 45 dB above the room noise in the
+built-in microphone each time the camera starts.
+
+Read the current register after power-up and step from that value to
+the focus position, in either direction.
+
+Signed-off-by: Joonhoe Kim <26rote@gmail.com>
+---
+ drivers/media/i2c/dw9719.c | 13 +++++++++++--
+ 1 file changed, 11 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/media/i2c/dw9719.c b/drivers/media/i2c/dw9719.c
+index 5a568db03..b5d0458a0 100644
+--- a/drivers/media/i2c/dw9719.c
++++ b/drivers/media/i2c/dw9719.c
+@@ -296,7 +296,10 @@ static int dw9719_resume(struct device *dev)
+ {
+ 	struct v4l2_subdev *sd = dev_get_drvdata(dev);
+ 	struct dw9719_device *dw9719 = to_dw9719_device(sd);
++	u32 reg = dw9719->model == DW9718S ? DW9718S_VCM_CURRENT
++					   : DW9719_VCM_CURRENT;
+ 	int current_focus = dw9719->ctrls.focus->val;
++	u64 pos;
+ 	int ret;
+ 	int val;
+ 
+@@ -304,8 +307,14 @@ static int dw9719_resume(struct device *dev)
+ 	if (ret)
+ 		return ret;
+ 
+-	for (val = current_focus % DW9719_CTRL_STEPS; val < current_focus;
+-	     val += DW9719_CTRL_STEPS) {
++	/* After power-on the current register is not 0: start from its value */
++	ret = cci_read(dw9719->regmap, reg, &pos, NULL);
++	if (ret)
++		goto err_power_down;
++
++	val = min_t(u64, pos, DW9719_MAX_FOCUS_POS);
++	while (abs(current_focus - val) > DW9719_CTRL_STEPS) {
++		val += val < current_focus ? DW9719_CTRL_STEPS : -DW9719_CTRL_STEPS;
+ 		ret = dw9719_t_focus_abs(dw9719, val);
+ 		if (ret)
+ 			goto err_power_down;
+-- 
+2.56.1
+
