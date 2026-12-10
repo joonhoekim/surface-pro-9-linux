@@ -488,7 +488,16 @@ so the rear corners get too little gain. The tuning files of libcamera patch 002
 the driver writes 0x60 to VCM register 0x07 (read back), and the lens noise is what 6.6 measured with the register written by hand: 30 dB
 for a jump, 3 dB for steps of 50 and of 7. Parking the lens when the camera stops was then the loudest sound, about 40 dB: the driver
 moves it in steps of 16 every millisecond. With those steps 10 ms apart on suspend the parking was 10–17 dB, and the move back to the
-focus position on resume, the same fast steps, stood out (39–46 dB for 18 ms); patch 0036 slows down both.
+focus position on resume stood out (39–46 dB for 18 ms); patch 0036 slows down both.
+
+The knock on resume was not the speed of the steps. With the steps 10 ms apart it stayed 43–47 dB, one burst of about
+12 ms at the start. Right after power-on the VCM current register reads 0x200 (512), and the driver steps up from
+`focus % 16`, so its first write moves the coil current from 512 to 11 at once. Written by hand over I²C, enabling the
+output at 512 is silent (7 dB) and stepping down from 512 by 16 every 10 ms is 16–18 dB; any order that writes a low
+value first knocks (50–54 dB), with or without a wait after power-on. Patch 0037 reads the register after power-up and
+steps from there. Measured with [`tools/linux/vcm-onoff.py`](../../../tools/linux/vcm-onoff.py) (four starts and stops
+each, in a quieter room, so the dB figures are higher for the same sound): the start is 5–14 dB for focus position 523
+and 17–20 dB for 900, the stop 22–25 dB, the same loudness as before.
 
 **Software ISP** ([libcamera patches 0011–0021](../../../userspace/libcamera/README.md)). What the tests turned up:
 
