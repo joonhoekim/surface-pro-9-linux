@@ -64,7 +64,7 @@ linux-surface/kernel 풀 리퀘스트에서 가져온 패치에는 `Link:`가 �
 | 0034 | media: i2c: ov5693: fix horizontal flip polarity and Bayer phase | Jakob Berg Jespersen, linux-media "Surface Pro 7+ camera flip fixes" v2 2/2([lkml.iu.edu 2607.3/11065](https://lkml.iu.edu/2607.3/11065.html)). 아카이브가 주소를 가리므로 `From:`과 태그의 주소는 가려진 채로 둔다 | 저자가 v2 스레드에서 철회했다. 극성 수정은 맞지만 0x3810 보정은 상하 flip이 켜져 있을 때만 맞고, 꺼져 있으면 좌우 두 상태 모두 한 열 어긋난다. libcamera는 이 전면 카메라를 두 flip을 모두 켜고(회전 180) 쓰므로 패치가 맞는 상태이고, 영상은 바르며 색이 끼지 않는다. v3로 바뀔 예정 | [camera.md](../docs/research/gaps/camera.ko.md) 6.6 |
 | 0035 | media: ipu-bridge: Set the dw9800k prescale for SSDB VCM type 0x11 | Joonhoe Kim | local, 확인됨: 이 패치로 드라이버가 레지스터 0x07에 0x60을 쓰고, 렌즈 소음은 점프 30 dB, 50 걸음 3 dB로 레지스터를 손으로 썼을 때와 같다. 0x60은 윈도우 카메라 드라이버가 VCM을 초기화하는 값이다. 내장 마이크로 녹음하면서 레지스터를 직접 써서 비교했다(점프 45–47 → 31 dB, 50 걸음 32–35 → 3–4 dB) | [camera.md](../docs/research/gaps/camera.ko.md) 6.6 |
 | 0036 | media: i2c: dw9719: Move the lens slowly on suspend and resume | Joonhoe Kim | local, 확인. 렌즈를 16씩 1 ms 간격으로 쉼 위치로 내리면 끝에서 부딪혀 내장 마이크에서 실내 잡음보다 40 dB 크다(0035와 함께 측정). 간격을 10 ms로 하면 내리는 소리는 10–17 dB다 | [camera.md](../docs/research/gaps/camera.ko.md) |
-| 0037 | media: i2c: dw9719: Start the resume ramp at the lens position | Joonhoe Kim | local, 확인. 전원이 켜진 직후 dw9800k 전류 레지스터는 0x200인데 깨어날 때의 램프가 0 근처에서 시작했으므로, 카메라가 켜질 때마다 렌즈가 실내 잡음보다 45 dB 크게 부딪혔다. 레지스터 값에서부터 걸어가면 켜질 때 소리는 5–20 dB다 | [camera.md](../docs/research/gaps/camera.ko.md) |
+| 0037 | media: i2c: dw9719: Start the resume ramp at the lens position | Joonhoe Kim | local, 확인. 전원이 켜진 직후 dw9800k 전류 레지스터는 0x200인데 깨어날 때의 램프가 0 근처에서 시작했으므로, 카메라가 켜질 때마다 렌즈가 실내 잡음보다 45 dB 크게 부딪혔다. 레지스터 값에서부터 걸어가면 켜질 때 소리는 3–20 dB다(23번 중 한 번은 31 dB, 원인 모름) | [camera.md](../docs/research/gaps/camera.ko.md) |
 
 ## DKMS
 
