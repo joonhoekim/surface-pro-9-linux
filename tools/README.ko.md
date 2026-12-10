@@ -70,6 +70,7 @@
 | [`linux/aiqb-dump.py`](linux/aiqb-dump.py) | 윈도우 카메라 드라이버의 Intel 튜닝 파일(.aiqb)에서 CMC 레코드를 나열하고, 광원별 CCM을 출력하거나 렌즈 셰이딩 격자를 저장한다. 튜닝 파일은 이 저장소에 없다 |
 | [`linux/aiqb-tuning.py`](linux/aiqb-tuning.py) | .aiqb의 CCM, 렌즈 셰이딩 격자, 광원 색도로 libcamera SoftISP 튜닝 YAML(`Awb` `colourGains`, `Lsc`, `Ccm`)을 만든다 |
 | [`linux/vcm-noise.py`](linux/vcm-noise.py) | 내장 마이크로 녹음하면서 후면 렌즈를 점프, 50 걸음, 7 걸음으로 움직이고 각 움직임이 얼마나 시끄러운지 측정한다. 비교할 VCM 레지스터 0x07(SAC 타이밍) 값을 받거나(`sudo -n i2ctransfer`), `keep`을 받아 드라이버가 쓴 값을 읽는다 |
+| [`linux/vcm-onoff.py`](linux/vcm-onoff.py) | 내장 마이크로 녹음하면서 후면 렌즈를 켜고 끄며, 켤 때(초점 위치로 옮김)와 끌 때(쉼 위치로 내림) 소리가 얼마나 큰지 잰다 |
 | [`windows/posture-trace.ps1`](windows/posture-trace.ps1) | 커버 자세 변화(펜 수납 덮개 접기 같은) 전후의 스냅샷(커버 Feature, KIP·PnP 장치, 태블릿 모드)과 그 사이의 ETW(Surface 전원 추적기의 자세 노드, SMF, ACPI, PnP)를 비교한다. `-Seconds`, `-Label`. `run-elevated.ps1`로 실행한다 |
 | [`repo-key.sh`](repo-key.sh) | apt·pacman 저장소에 서명하는 OpenPGP 키를 오프라인으로 만든다: certify 전용 기본 키와 만료되는 서명 서브키. `packaging/keyring/`용 공개 키, CI secret용 서브키, 오프라인 백업을 쓰고 다음 단계를 출력한다(`--renew-subkey`는 새 서브키를 더한다). 저장소 안의 디렉터리는 거부한다([docs/releasing.md](../docs/releasing.ko.md)) |
 | [`labels-sync.sh`](labels-sync.sh) | `.github/labels.tsv`로 저장소의 GitHub 레이블을 만들거나 갱신한다(목록에 없는 레이블은 건드리지 않는다). `tools/labels-sync.sh [OWNER/REPO]`, `gh`가 필요하다 |

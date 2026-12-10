@@ -42,7 +42,8 @@
   새 도구: `tools/windows/camera-trace.ps1`, `tools/linux/cam-ref.sh`, `cam-ref-compare.py`, `aiqb-dump.py`,
   `aiqb-tuning.py`, `vcm-noise.py`.
 - 커널 패치 0034(ov5693 좌우 flip 극성, linux-media 리스트에서 가져옴), 0035(렌즈 울림을 막는 dw9800k VCM 타이밍),
-  0036(카메라가 켜지고 꺼질 때 렌즈를 더 천천히 움직임). `sp9-dkms`에는 아직 없다.
+  0036(카메라가 켜지고 꺼질 때 렌즈를 더 천천히 움직임), 0037(카메라가 켜질 때 렌즈가 지금 있는 자리에서 움직임).
+  `sp9-dkms`에는 아직 없다.
 - libcamera 패치 0011–0021: 최대 8배의 렌즈 음영 게인, 렌즈 음영 표를 반영하는 노출과 화이트 밸런스, 플레어 빼기,
   감마 뒤의 대비, 잡음 제거와 샤프닝, 오르막 탐색 자동 초점, 디지털 게인을 쓰는 최대 50 ms 노출, 그리고 윈도우
   드라이버의 모듈 보정값을 넣은 튜닝 파일([camera.md](docs/research/gaps/camera.ko.md) 6.7).
