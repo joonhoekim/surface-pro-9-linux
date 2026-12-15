@@ -93,12 +93,17 @@ pub struct ContactsConfig {
     pub activation_threshold: f64,
     /// The contact extends over the cells above this.
     pub deactivation_threshold: f64,
+    /// A contact of the previous image goes on while its maximum is above this. At the end of
+    /// a flick the finger rises while it moves fastest. No lower than the activation threshold:
+    /// no hysteresis.
+    pub hold_threshold: f64,
     /// A size change below `min` is dropped, above `max` the contact is unstable.
     pub size_change: Range,
     /// A movement below `min` is dropped, above `max` the contact is unstable.
     pub position_change: Range,
-    /// An orientation change below `min` is dropped, above `max` the contact is unstable.
-    pub orientation_change: Range,
+    /// An orientation change below this is dropped. There is no upper limit: the angle of a
+    /// nearly round contact jumps by itself, and must not hold back the position.
+    pub orientation_change_min: f64,
     /// The major axis of a finger; anything else is a palm.
     pub size: Range,
     /// The aspect ratio of a finger; anything else is a palm.
@@ -111,9 +116,10 @@ impl Default for ContactsConfig {
             neutral_offset: 0.0,
             activation_threshold: 24.0,
             deactivation_threshold: 20.0,
+            hold_threshold: 10.0,
             size_change: Range { min: 0.1, max: 0.5 },
             position_change: Range { min: 0.04, max: 2.0 },
-            orientation_change: Range { min: 1.0, max: 5.0 },
+            orientation_change_min: 1.0,
             size: Range { min: 0.2, max: 2.0 },
             aspect: Range { min: 1.0, max: 2.5 },
         }
@@ -406,6 +412,9 @@ impl Config {
         if !(c.deactivation_threshold > 0.0 && c.deactivation_threshold <= c.activation_threshold) {
             return Err("touch.contacts: 0 < deactivation_threshold <= activation_threshold".into());
         }
+        if !(c.hold_threshold > 0.0) {
+            return Err("touch.contacts.hold_threshold must be above 0".into());
+        }
         Ok(())
     }
 }
@@ -557,8 +566,11 @@ impl Config {
             ("contacts", "sizethresholdmax" | "sizethreshold") => touch.contacts.size_change.max = real()?,
             ("contacts", "positionthresholdmin") => touch.contacts.position_change.min = real()?,
             ("contacts", "positionthresholdmax") => touch.contacts.position_change.max = real()?,
-            ("contacts", "orientationthresholdmin") => touch.contacts.orientation_change.min = real()?,
-            ("contacts", "orientationthresholdmax") => touch.contacts.orientation_change.max = real()?,
+            ("contacts", "orientationthresholdmin") => touch.contacts.orientation_change_min = real()?,
+            // Accepted without an effect: see `orientation_change_min`.
+            ("contacts", "orientationthresholdmax") => {
+                real()?;
+            }
             ("contacts", "sizemin") => touch.contacts.size.min = real()?,
             ("contacts", "sizemax") => touch.contacts.size.max = real()?,
             ("contacts", "aspectmin") => touch.contacts.aspect.min = real()?,

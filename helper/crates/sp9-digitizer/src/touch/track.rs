@@ -6,8 +6,8 @@
 //!
 //! Three steps per image, each against the previous image:
 //! 1. identity: the closest pairs of old and new detections keep their number,
-//! 2. stability: small changes of size, position and orientation are dropped, large ones mark
-//!    the contact as unstable for this image (it is then not reported),
+//! 2. stability: small changes of size, position and orientation are dropped, large ones of
+//!    size and position mark the contact as unstable for this image (it is then not reported),
 //! 3. palm rejection: a contact outside of the size and aspect limits of a finger is invalid
 //!    and stays so until it is lifted.
 
@@ -62,7 +62,7 @@ struct Limits {
 pub struct Tracker {
     size_change: Limits,
     position_change: Limits,
-    orientation_change: Limits,
+    orientation_change_min: f64,
     size: Limits,
     aspect: Limits,
     /// The detections of the previous image as they were detected: (id, x, y).
@@ -97,7 +97,7 @@ impl Tracker {
         Tracker {
             size_change: Limits { min: config.size_change.min / diagonal, max: config.size_change.max / diagonal },
             position_change: Limits { min: config.position_change.min / diagonal, max: config.position_change.max / diagonal },
-            orientation_change: Limits { min: config.orientation_change.min / 180.0, max: config.orientation_change.max / 180.0 },
+            orientation_change_min: config.orientation_change_min / 180.0,
             size: Limits { min: config.size.min / diagonal, max: config.size.max / diagonal },
             aspect: Limits { min: config.aspect.min, max: config.aspect.max },
             last_raw: Vec::new(),
@@ -111,7 +111,7 @@ impl Tracker {
         let fresh = Tracker::new(config, geometry);
         self.size_change = fresh.size_change;
         self.position_change = fresh.position_change;
-        self.orientation_change = fresh.orientation_change;
+        self.orientation_change_min = fresh.orientation_change_min;
         self.size = fresh.size;
         self.aspect = fresh.aspect;
     }
@@ -233,10 +233,8 @@ impl Tracker {
         // The shorter way around: 0 and 1 are the same orientation.
         let d1 = (c.orientation - last.orientation).abs();
         let delta = num::min(d1, 1.0 - d1);
-        if delta < self.orientation_change.min {
+        if delta < self.orientation_change_min {
             c.orientation = last.orientation;
-        } else if delta > self.orientation_change.max {
-            c.stable = false;
         }
     }
 
@@ -309,6 +307,18 @@ mod tests {
         t.update(&[finger(0.7, 0.5)], &mut out);
         assert!(!out[0].stable);
         assert!(out[0].valid);
+    }
+
+    #[test]
+    fn a_turning_contact_keeps_moving() {
+        let mut t = tracker();
+        let mut out = Vec::new();
+        let mut x = 0.5;
+        for orientation in [0.1, 0.4, 0.9, 0.2] {
+            x += 0.01;
+            t.update(&[Detection { orientation, ..finger(x, 0.5) }], &mut out);
+            assert_eq!((out[0].x, out[0].orientation, out[0].stable), (x, orientation, true));
+        }
     }
 
     #[test]
