@@ -1,4 +1,4 @@
-<!-- source-blob: 6fbd14d83d05 -->
+<!-- source-blob: cfe6d420f8d4 -->
 # 하드웨어 상태
 
 각 부분이 리눅스에서 어떻게 동작하는지 자세히 적는다. 짧은 표는 [README](../README.ko.md#하드웨어-상태)에 있다.
@@ -453,11 +453,11 @@ iptsd로 했다.
 - **관찰**, 현재 필터로. 볼륨 25, 50, 75, 100 %에서 음악에 들리는 왜곡이 없고,
   왼쪽과 오른쪽이 맞다(`speaker-test`, AUD-1). 100 %에서 필터를 껐다 켜도 크게
   들리는 차이가 없다. 필터가 나빠지게 하는 것은 없다(AUD-2).[^speaker-listen]
-- **측정, 아직 설치하지 않음: 볼륨 눈금.** PipeWire의 세제곱 볼륨은 슬라이더 아래쪽 절반을
+- **측정: 볼륨 눈금.** PipeWire의 세제곱 볼륨은 슬라이더 아래쪽 절반을
   거의 들리지 않게 만든다(50 % = −18.1 dB, 윈도우는 −10.3 dB). 이제 필터가 볼륨을 직접 받아
   윈도우 슬라이더 눈금을 적용한다. 별도 PipeWire 인스턴스로 돌리면 디지털 경로에서 20–100 %에 걸쳐 윈도우 표와
   0.1 dB 안에서 맞고, 1 kHz 녹음도 이를 따른다(AUD-7,
-  [audio.md](research/gaps/audio.ko.md) G9). 설치된 시스템에서나 들어서는 아직 확인하지 않았다.
+  [audio.md](research/gaps/audio.ko.md) G9). 설치된 시스템에서 재부팅 뒤 볼륨을 건드리기 전에 스피커가 복원된 볼륨으로 소리를 낸다(관찰). 슬라이더의 낮은 쪽은 아직 귀로 들어 확인하지 않았다.
 - **담당.** 옵션 `speakers.enable`: PipeWire 필터 체인
   [`60-sp9-speakers.conf`](../userspace/platform/pipewire/pipewire.conf.d/60-sp9-speakers.conf)(하이패스,
   3.7 kHz 깎기, 리미터. 각 단계는 이 기기의 측정에 근거한다), raw 싱크의 이름을 정하는 WirePlumber 규칙,
