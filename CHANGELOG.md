@@ -35,6 +35,12 @@ a release fixes is the set of patches on them.
 - Standby power research ([docs/research/control/standby.md](docs/research/control/standby.md) section 12): what
   keeps S0i3.0 from being entered (MainPLL and Fast XTAL stay on) and the 17 causes ruled out.
 
+### Fixed
+
+- `sp9-digitizerd`: short swipes scroll as far as the finger moves instead of being cut short or taken for a tap. A contact that is
+  down is followed below the activation threshold (`touch.contacts.hold_threshold`), and a jump of its angle no longer holds back its
+  position.
+
 ## [0.1.0] - 2026-11-21
 
 The first release. The hardware status is in [README.md](README.md) and

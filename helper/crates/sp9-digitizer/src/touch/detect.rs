@@ -9,8 +9,12 @@
 //! local maximum above the activation threshold grows a cluster over the connected cells
 //! above the deactivation threshold; clusters that overlap by half are merged; a Gaussian is
 //! fitted to each ([`super::fit`]) and its covariance gives position, size and orientation.
+//!
+//! A contact of the previous image that has no such maximum near it any more goes on with a
+//! weaker one, down to the hold threshold ([`Detector::hold`]).
 
 use super::fit::{self, Blob};
+use crate::config::ContactsConfig;
 use crate::frame::Heatmap;
 
 /// The neutral level is recomputed once per this many images.
@@ -18,6 +22,10 @@ const NEUTRAL_INTERVAL: u32 = 16;
 
 /// Rounds of merging overlapping clusters.
 const MERGE_ROUNDS: usize = 5;
+
+/// How far (cells, about 4 mm each) the maximum of a contact may move from one image to the
+/// next for the contact to be held.
+const HOLD_REACH: f64 = 3.0;
 
 /// An inclusive rectangle of cells.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -84,6 +92,7 @@ pub struct Detection {
 pub struct Detector {
     activation: f64,
     deactivation: f64,
+    hold: f64,
     neutral_offset: f64,
     neutral: f64,
     until_neutral: u32,
@@ -94,6 +103,9 @@ pub struct Detector {
     visited: Vec<bool>,
     stack: Vec<(usize, usize, f64)>,
     maxima: Vec<(usize, usize)>,
+    weak_maxima: Vec<(usize, usize)>,
+    /// The centers of the contacts of the previous image, in cells.
+    previous: Vec<(f64, f64)>,
     clusters: Vec<Rect>,
     merged: Vec<Rect>,
     pairs: Vec<(usize, usize)>,
@@ -119,12 +131,12 @@ fn blur_kernel() -> [f64; 9] {
 }
 
 impl Detector {
-    /// Thresholds and offset in heatmap counts (0 .. 255).
-    pub fn new(activation: f64, deactivation: f64, neutral_offset: f64) -> Detector {
-        Detector {
-            activation: activation / 255.0,
-            deactivation: deactivation / 255.0,
-            neutral_offset: neutral_offset / 255.0,
+    pub fn new(config: &ContactsConfig) -> Detector {
+        let mut detector = Detector {
+            activation: 0.0,
+            deactivation: 0.0,
+            hold: 0.0,
+            neutral_offset: 0.0,
             neutral: 0.0,
             until_neutral: 0,
             kernel: blur_kernel(),
@@ -134,18 +146,23 @@ impl Detector {
             visited: Vec::new(),
             stack: Vec::new(),
             maxima: Vec::new(),
+            weak_maxima: Vec::new(),
+            previous: Vec::new(),
             clusters: Vec::new(),
             merged: Vec::new(),
             pairs: Vec::new(),
             blobs: Vec::new(),
-        }
+        };
+        detector.set_config(config);
+        detector
     }
 
-    /// Changes the thresholds (heatmap counts); the neutral level and its timing stay.
-    pub fn set_thresholds(&mut self, activation: f64, deactivation: f64, neutral_offset: f64) {
-        self.activation = activation / 255.0;
-        self.deactivation = deactivation / 255.0;
-        self.neutral_offset = neutral_offset / 255.0;
+    /// Changes the thresholds; the neutral level, its timing and the contacts stay.
+    pub fn set_config(&mut self, config: &ContactsConfig) {
+        self.activation = config.activation_threshold / 255.0;
+        self.deactivation = config.deactivation_threshold / 255.0;
+        self.hold = config.hold_threshold.min(config.activation_threshold) / 255.0;
+        self.neutral_offset = config.neutral_offset / 255.0;
     }
 
     /// Replaces `out` with the contacts of the image. The image must not be empty.
@@ -179,11 +196,15 @@ impl Detector {
         blur(&self.image, columns, rows, &self.kernel, &mut self.blurred);
 
         find_maxima(&self.blurred, columns, rows, self.activation, &mut self.maxima);
+        let strong = self.maxima.len();
+        self.hold(columns, rows);
 
         self.clusters.clear();
         for i in 0..self.maxima.len() {
             let (x, y) = self.maxima[i];
-            let c = self.grow(x, y, columns, rows);
+            // The cluster of a held contact extends to the same fraction of its threshold.
+            let scale = if i < strong { 1.0 } else { self.hold / self.activation };
+            let c = self.grow(x, y, columns, rows, self.activation * scale, self.deactivation * scale);
             // One more cell on every side, inside of the image.
             let c = Rect {
                 min_x: (c.min_x - 1).max(0),
@@ -203,6 +224,9 @@ impl Detector {
         self.blobs.extend(self.clusters.iter().map(|&c| Blob::new(c)));
         self.scratch.resize(cells, 0.0);
         fit::fit(&mut self.blobs, &self.blurred, columns, &mut self.scratch);
+
+        self.previous.clear();
+        self.previous.extend(self.blobs.iter().filter(|b| b.valid).map(|b| (b.mean[0], b.mean[1])));
 
         let diagonal = ((columns - 1) as f64).hypot((rows - 1) as f64);
 
@@ -227,10 +251,44 @@ impl Detector {
         }
     }
 
+    /// Appends the maxima of contacts that became weaker than the activation threshold. Every
+    /// maximum above it belongs to the closest contact of the previous image; a contact left
+    /// without one takes the strongest of the weaker maxima in its reach.
+    fn hold(&mut self, columns: usize, rows: usize) {
+        if self.previous.is_empty() || self.hold >= self.activation {
+            return;
+        }
+        let distance = |p: &(f64, f64), m: &(usize, usize)| (p.0 - m.0 as f64).hypot(p.1 - m.1 as f64);
+
+        for m in &self.maxima {
+            let closest = (0..self.previous.len())
+                .min_by(|&a, &b| distance(&self.previous[a], m).total_cmp(&distance(&self.previous[b], m)));
+            if let Some(i) = closest.filter(|&i| distance(&self.previous[i], m) <= HOLD_REACH) {
+                self.previous.swap_remove(i);
+            }
+        }
+        if self.previous.is_empty() {
+            return;
+        }
+
+        find_maxima(&self.blurred, columns, rows, self.hold, &mut self.weak_maxima);
+        for p in &self.previous {
+            let value = |m: &(usize, usize)| self.blurred[m.1 * columns + m.0];
+            let strongest = self
+                .weak_maxima
+                .iter()
+                .filter(|m| distance(p, m) <= HOLD_REACH && !self.maxima.contains(m))
+                .max_by(|a, b| value(a).total_cmp(&value(b)));
+            if let Some(&m) = strongest {
+                self.maxima.push(m);
+            }
+        }
+    }
+
     /// The bounding box of the cells that are connected to a maximum: above the deactivation
     /// threshold, and not rising again once the level fell to the activation threshold (so
     /// that two contacts do not join through the valley between them).
-    fn grow(&mut self, x: usize, y: usize, columns: usize, rows: usize) -> Rect {
+    fn grow(&mut self, x: usize, y: usize, columns: usize, rows: usize, activation: f64, deactivation: f64) -> Rect {
         let mut c = Rect { min_x: x as isize, min_y: y as isize, max_x: x as isize, max_y: y as isize };
         self.visited.clear();
         self.visited.resize(columns * rows, false);
@@ -240,10 +298,10 @@ impl Detector {
         while let Some((x, y, previous)) = self.stack.pop() {
             let i = y * columns + x;
             let value = self.blurred[i];
-            if value <= self.deactivation {
+            if value <= deactivation {
                 continue;
             }
-            if previous <= self.activation && value > previous {
+            if previous <= activation && value > previous {
                 continue;
             }
             if self.visited[i] {
@@ -515,10 +573,46 @@ mod tests {
     }
 
     #[test]
+    fn a_contact_is_held_while_it_fades() {
+        let (columns, rows) = (68usize, 46usize);
+        // A finger of the given strength (heatmap counts before the blur).
+        let image = |cx: f64, strength: f64| -> Vec<u8> {
+            let mut img = vec![200u8; columns * rows];
+            for y in 0..rows {
+                for x in 0..columns {
+                    let d2 = (x as f64 - cx).powi(2) + (y as f64 - 20.0).powi(2);
+                    img[y * columns + x] = (200.0 - strength * (-d2 / 3.0).exp()).round() as u8;
+                }
+            }
+            img
+        };
+        let mut d = Detector::new(&ContactsConfig::default());
+        let mut out = Vec::new();
+        let mut detect = |cx: f64, strength: f64| {
+            let img = image(cx, strength);
+            d.detect(&Heatmap { rows: rows as u8, columns: columns as u8, min: 0, max: 255, data: &img }, &mut out);
+            out.iter().map(|o| o.x * 67.0).collect::<Vec<_>>()
+        };
+
+        // Too weak to begin, strong enough to go on, and followed while it moves.
+        assert!(detect(30.0, 22.0).is_empty());
+        assert_eq!(detect(30.0, 60.0).len(), 1);
+        let held = detect(31.0, 22.0);
+        assert!(held.len() == 1 && (held[0] - 31.0).abs() < 0.2, "{held:?}");
+        // Out of reach: another finger, which is too weak to begin.
+        assert!(detect(40.0, 22.0).is_empty());
+
+        // Gone is gone.
+        assert_eq!(detect(30.0, 60.0).len(), 1);
+        assert!(detect(30.0, 8.0).is_empty());
+        assert!(detect(30.0, 22.0).is_empty());
+    }
+
+    #[test]
     fn one_finger() {
         let (columns, rows) = (68usize, 46usize);
         let img = finger(columns, rows, 30.4, 20.7);
-        let mut d = Detector::new(24.0, 20.0, 0.0);
+        let mut d = Detector::new(&ContactsConfig::default());
         let mut out = Vec::new();
         d.detect(&Heatmap { rows: rows as u8, columns: columns as u8, min: 0, max: 255, data: &img }, &mut out);
         assert_eq!(out.len(), 1);

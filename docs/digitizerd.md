@@ -47,7 +47,7 @@ hidraw report ─ frame::Parser ─┬─ Heatmap ─ touch::TouchPipeline ─ [
 | `frame` | Report parser: HID frame → heatmap / report frames (heatmap dimensions, DFT metadata, DFT windows). A structural error drops the rest of that report; the events emitted before it stay valid |
 | `hid` | Finds the raw data reports and the feature reports for the mode switch and the metadata in the report descriptor |
 | `touch::detect`, `touch::fit` | Heatmap → neutral level removed → 3×3 blur → local maxima → clusters → Gaussian fit → position, size, orientation |
-| `touch::track` | Keeps contact numbers between frames, drops small changes, marks large ones as unstable, decides palm or finger |
+| `touch::track` | Keeps contact numbers between frames, drops small changes, marks large ones of size and position (not of the angle) as unstable, decides palm or finger |
 | `pen` | The table below. One module per stage, each with its own state and its own settings |
 | `output` | The shape of the two virtual devices (names, axes and properties are those of iptsd's devices: the libinput quirks and the helper find them by name) and the evdev events |
 | `config` | The configuration types (serde) and the reader for iptsd configuration files |
@@ -93,6 +93,7 @@ Order of reading:
    [touch.contacts]
    activation_threshold = 24
    deactivation_threshold = 20
+   hold_threshold = 10  # a contact that is down goes on while its peak is above this
    [pen.contact.zero_force]
    enabled = true
    enter = 0.85
@@ -104,7 +105,7 @@ Order of reading:
 
    The other sections: `pen.position` (antenna pitch and origin, correction coefficients of the centroid, coefficients of the edge
    estimate `edge_x` and `edge_y`, `edge_reach`), `pen.tilt`, `pen.lock`, `pen.button`, `pen.contact`.
-   Values iptsd does not have: `touch.pen_holdoff_s` (how long touch stays off after the pen left, 0.2), `pen.position.edge_reach`
+   Values iptsd does not have: `touch.contacts.hold_threshold` (section 11, "Short swipes"), `touch.pen_holdoff_s` (how long touch stays off after the pen left, 0.2), `pen.position.edge_reach`
    (spreads the coordinates over the strip outside the edge antennas, on), `pen.prediction_ms` (position prediction, 0 = off,
    section 13).
 3. iptsd configuration files (INI): `--iptsd-conf FILE` (may be repeated), otherwise `/etc/iptsd.d/zz-sp9-helper.conf` if it exists
@@ -231,7 +232,7 @@ devices (`touch.disable`, `pen.disable`, `axis_resolution`) cannot be changed th
 
 The port first carried all of them over unchanged, because the replay had to give the same result. They are ordered by effect, largest
 first. File and function names are those of the iptsd sources after patch 0017 (`dft.hpp` is `src/core/generic/dft.hpp`).
-Of these, #1, #2, #3, #4, #5, #6, #8, #9 and #15 are fixed in the Rust code (section 11; the cause of #2 is not the one in the table).
+Of these, #1–#9 and #15 are fixed in the Rust code (section 11; the cause of #2 is not the one in the table).
 They remain in the C++ code.
 
 | # | Defect | Evidence (captures) | Direction of a fix | How to measure |
@@ -271,7 +272,7 @@ Only what was confirmed in the raw windows is listed. Times are seconds from the
 
 ## 9. Open decisions
 
-- The rest of section 7 (#7, #10–#14) and the remaining items at the end of section 11.
+- The rest of section 7 (#10–#14) and the remaining items at the end of section 11.
 - The time constants of proximity and of blocking touch (#4, #9).
 - When `digitizerd` becomes the default daemon: after the unverified items of sections 1 and 12 were seen on the device.
 - Whether the virtual devices keep their names (`IPTSD Virtual …`). A change needs the libinput quirks and the helper's search by name
@@ -309,6 +310,27 @@ Each defect was changed on its own, with the difference to the dump before the c
 Stylus packets (`output::StylusOutput`): a pen in range whose tool changes goes out of range for one packet. A tool that comes into
 range touching, or leaves range touching, does so in two packets (tool first, then contact; contact end first, then out of range),
 because clients keep the tool's cursor when contact and range change in one packet.
+
+**Short swipes.** A short flick scrolled less than the finger moved, or counted as a tap, for two reasons (a capture of 31 flicks, 27 light
+flicks and 17 taps, 100 images per second):
+
+1. The end of the flick was cut off. A finger rises while it moves fastest (0.1–0.4 cm per image), but a contact had to exceed the
+   activation threshold (24) in every image. Its peak is usually 35–46, so the last one to three images (peak 23 → 9) were lost.
+   Now a contact of the image before that has no maximum above the threshold within 3 cells goes on with the strongest one above
+   `hold_threshold` (10, `Detector::hold`). A new contact still has to exceed 24. Without a hand on the screen the peak is 0.
+2. When the angle changed by more than 5° from one image to the next, the position of that image was dropped too (also the cause of #7 in
+   section 7). The angle of a nearly round contact (median aspect ratio 1.14) is noise. It no longer makes a contact unstable;
+   `OrientationThresholdMax` is accepted without an effect.
+
+| Distance as clients see it | Before | After |
+|---|---|---|
+| Flicks: median / 10th percentile | 0.79 / 0.65 cm | 0.95 / 0.75 cm |
+| Light flicks: median / 10th percentile | 0.82 / 0.42 cm | 1.17 / 0.72 cm |
+| Light flicks shorter than 0.2 cm | 2 | 1 |
+| Taps: median | 0.03 cm | 0.05 cm |
+
+Unstable images of fingers: reference touch 170 → 7. In the earlier captures the number of contacts and of gaps shorter than 35 ms is the
+same as before, and the pen output is the same to the byte. The cost: a lift is reported about one image (10 ms) later.
 
 Why `pen_holdoff_s = 0.2` (captures): the spans in which the pen signal dropped out for a moment are within 0.01–0.14 s (16 of them),
 and the fastest deliberate use of a finger after lifting the pen is a swipe that began 0.38 s later (slow 2). With 0.5 s that swipe would
@@ -353,7 +375,7 @@ Remaining:
   tone).
 - Matching has no distance limit: when one finger lifts and another lands elsewhere in the same frame, they count as one contact that
   jumped.
-- #7 (unstable frames of touches at the edge), #10–#14.
+- #10–#14.
 
 ## 12. Installation and operation
 
