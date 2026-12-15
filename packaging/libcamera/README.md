@@ -20,9 +20,9 @@ through this package was not checked again after the film was removed. Reports:
 
 | Path | What |
 |---|---|
-| `/usr/lib/sp9-libcamera/lib/` | libcamera 0.8.0 (`libcamera.so.0.8`, `libcamera-base.so.0.8`) with the ten patches; the IPA module `libcamera/ipa/ipa_softisp.so` and its signature |
+| `/usr/lib/sp9-libcamera/lib/` | libcamera 0.8.0 (`libcamera.so.0.8`, `libcamera-base.so.0.8`) with the patches of [`userspace/libcamera`](../../userspace/libcamera/README.md); the IPA module `libcamera/ipa/ipa_softisp.so` and its signature |
 | `/usr/lib/sp9-libcamera/libexec/libcamera/` | the IPA proxy (used when a module runs isolated) |
-| `/usr/lib/sp9-libcamera/share/libcamera/ipa/softisp/` | tuning files, including `ov5693.yaml` and `ov13858.yaml` of patch 0010 |
+| `/usr/lib/sp9-libcamera/share/libcamera/ipa/softisp/` | tuning files, including `ov5693.yaml` and `ov13858.yaml` of patches 0010 and 0021 |
 | `/usr/lib/sp9-libcamera/bin/cam` | libcamera's test application, built against this libcamera |
 | `/usr/lib/sp9-libcamera/spa-0.2/libcamera/libspa-libcamera.so` | PipeWire's libcamera SPA plugin, built from the source of the PipeWire version the distribution ships, against this libcamera |
 | `/usr/lib/systemd/user/pipewire.service.d/sp9-libcamera.conf`, `.../wireplumber.service.d/sp9-libcamera.conf` | `SPA_PLUGIN_DIR=/usr/lib/sp9-libcamera/spa-0.2:<distribution SPA directory>` |
