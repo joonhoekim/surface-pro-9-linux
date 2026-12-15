@@ -179,7 +179,7 @@ user.
   (`cat /usr/src/sp9-*/kernels`); for any other release DKMS skips the build (it does not fail) and the kernel's own
   modules load, without this project's camera, USB-C, Type Cover, touch and pen-coupling fixes
   ([kernel updates](install.md#kernel-updates)). An `sp9-dkms` update that covers the new release comes through the
-  repository when there is one; there is no schedule for it. `sp9-ctl packages` shows the state as "not covered".
+  repository when there is one. `sp9-ctl packages` shows the state as "not covered".
   pacman replaces `linux-surface` in place, so the previous kernel is not kept to fall back to. To keep a covered
   kernel, hold linux-surface's packages in `/etc/pacman.conf` and remove the line once `sp9-dkms` lists the new
   release:

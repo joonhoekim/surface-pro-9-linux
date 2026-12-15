@@ -15,7 +15,7 @@ working setup below was read from the installed device; steps never run in this 
 
 | Item | Working setup | Why |
 |---|---|---|
-| Windows | Kept, dual boot | Surface firmware updates (UEFI, SAM, touch, PD controller) come through Windows Update |
+| Windows | Kept, dual boot | Optional. Kept here as the reference for further analysis; Surface firmware updates (UEFI, SAM, touch, PD controller) come through Windows Update |
 | UEFI Secure Boot and Secure Core | Both off (Secure Boot "None") | NixOS's systemd-boot and this repository's kernel are unsigned |
 | NixOS root | One ext4 partition in the free space made by shrinking C:, not encrypted | |
 | `/boot` | The existing 260 MiB EFI system partition, shared with Windows | Nothing else had to be created. It is small: see [the boot partition](#the-boot-partition-and-the-generation-limit) |
@@ -324,7 +324,7 @@ What to expect first is in [install.md](install.md#known-limits-you-will-meet-fi
 
 ## 7. After installation
 
-- **Firmware updates** come through Windows Update ([install.md](install.md#known-limits-you-will-meet-first)).
+- **Firmware updates** come through Windows Update, if Windows is kept ([install.md](install.md#known-limits-you-will-meet-first)).
 - **Free space on `/boot`**: check `df -h /boot` now and then if `/boot` is the EFI system partition.
 - **Working on the kernel.** Rebuilding the whole kernel for every driver change is slow;
   [nixos.md](nixos.md) describes a loop that rebuilds single modules against the booted kernel

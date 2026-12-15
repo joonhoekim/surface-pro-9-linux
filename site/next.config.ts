@@ -16,6 +16,11 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // `next dev` would otherwise write instruction files for coding tools into the project.
   agentRules: false,
+  experimental: {
+    // Each language has a root layout of its own (app/(en)/, app/(ko)/ko/), so the page for an
+    // address that is not there is a whole document: app/global-not-found.tsx.
+    globalNotFound: true,
+  },
 };
 
 export default nextConfig;

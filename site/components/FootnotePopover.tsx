@@ -3,6 +3,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { STRINGS, type Lang } from "@/lib/lang";
 
 // Footnote references (GFM `[^name]`, rendered by remark-gfm as <sup><a data-footnote-ref>)
 // show their note in a floating panel: on mouse hover, on keyboard focus, and on a first tap
@@ -24,7 +25,7 @@ function noteFor(ref: HTMLAnchorElement): HTMLElement | null {
   return id ? document.getElementById(id) : null;
 }
 
-export default function FootnotePopover({ route }: { route: string }) {
+export default function FootnotePopover({ route, lang }: { route: string; lang: Lang }) {
   useEffect(() => {
     const prose = document.querySelector<HTMLElement>(".doc .prose");
     if (!prose || !prose.querySelector(REF)) return;
@@ -85,7 +86,7 @@ export default function FootnotePopover({ route }: { route: string }) {
       const label = document.createElement("a");
       label.className = "fn-popover-label";
       label.href = ref.getAttribute("href") ?? "";
-      label.textContent = `Note ${ref.textContent?.trim() ?? ""}`;
+      label.textContent = STRINGS[lang].note(ref.textContent?.trim() ?? "");
       label.tabIndex = -1;
       const body = document.createElement("div");
       body.className = "fn-popover-body";
@@ -187,6 +188,6 @@ export default function FootnotePopover({ route }: { route: string }) {
       window.removeEventListener("scroll", onMove);
       pop.remove();
     };
-  }, [route]);
+  }, [route, lang]);
   return null;
 }

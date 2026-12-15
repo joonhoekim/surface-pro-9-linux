@@ -68,8 +68,6 @@ Every package is built for each packaged release. Reports for any row are welcom
 
 ### Kernel updates
 
-There is no schedule for moving to new kernels.
-
 - **NixOS.** The flake pins its kernel (v7.3.4 with linux-surface's series and this repository's patches); updating
   nixpkgs does not change it. A new kernel comes with an update of this flake.
 - **Debian, Ubuntu, Arch.** Each `sp9-dkms` release covers the linux-surface kernel releases it lists
@@ -219,7 +217,7 @@ The full list is [hardware-status.md](hardware-status.md).
 - **Hibernation.** Not available with zram swap only, the layout tested here.
 - **Heat.** Under sustained load the surface gets hotter than on Windows, which lowers the power limit at a
   lower skin temperature.
-- **Firmware updates** come through Windows Update. A firmware update can put Windows Boot Manager first in the
+- **Firmware updates** come through Windows Update, if Windows is kept. A firmware update can put Windows Boot Manager first in the
   boot order again;[^boot-order] `efibootmgr -o` or the UEFI boot configuration restores it.
 
 [^pen-pairing]: By hand: hold the tail button until the pen is in pairing mode and pair it with a

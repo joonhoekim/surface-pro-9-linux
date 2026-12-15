@@ -4,10 +4,11 @@ Linux on the Microsoft Surface Pro 9 with an Intel CPU (SKU `Surface_Pro_9_2038`
 patches, packages and a NixOS module on top of [linux-surface](https://github.com/linux-surface/linux-surface).[^scope]
 Website: <https://joonhoekim.github.io/surface-pro-9-linux/>.
 
-**Status: maintenance.** Kept working on the author's device; no schedule for new kernels. Contributions welcome
-([CONTRIBUTING.md](CONTRIBUTING.md)).
+Contributions welcome ([CONTRIBUTING.md](CONTRIBUTING.md)).
 
-Keeping Windows installed is recommended: Surface firmware updates come through Windows Update.
+Windows can be removed. Surface firmware updates come through Windows Update, but the device has been out for
+years and further updates are expected to be rare and minor. Keeping Windows is recommended if you plan further
+analysis or development: the research documents compare against it.
 
 [^scope]: Only this SKU: not the Surface Pro 9 5G (ARM) or other Surface devices, which belong to linux-surface, as
     do issues about linux-surface's own patches and packages. Not part of, or endorsed by, linux-surface,

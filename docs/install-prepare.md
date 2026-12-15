@@ -10,7 +10,7 @@ on the test device are marked **Untested** ([list](#untested-parts-of-this-page)
 - A USB-C hub or adapter, a USB stick for the installer, and a **USB keyboard**.[^cover-keyboard]
 - The charger. Building this repository's kernel on the device takes about 1.5 hours and should run on AC.[^build-time]
 - In Windows, install pending firmware updates first (Settings → Windows Update, including the optional updates).
-  Keeping Windows installed afterwards is recommended: Surface firmware updates come through Windows Update.
+  Windows can be removed afterwards; keep it if you plan further analysis or development.
 
 [^cover-keyboard]: Whether the Type Cover keyboard works in the installer and in the boot menu is unverified.
 

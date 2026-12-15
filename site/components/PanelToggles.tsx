@@ -3,10 +3,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { STRINGS, type Lang } from "@/lib/lang";
 
 // Show/hide the docs navigation (left) and the "On this page" contents (right)
 // for a wider reading column. The choice is kept in localStorage and applied
-// before the first paint by the script in app/layout.tsx (data-nav-hidden /
+// before the first paint by the script in components/Frame.tsx (data-nav-hidden /
 // data-toc-hidden on <html>).
 type Panel = "nav" | "toc";
 const ATTR: Record<Panel, string> = { nav: "navHidden", toc: "tocHidden" };
@@ -24,7 +25,7 @@ function setHidden(p: Panel, hidden: boolean) {
   }
 }
 
-function Toggle({ panel, label, show }: { panel: Panel; label: string; show: boolean }) {
+function Toggle({ panel, label, show, lang }: { panel: Panel; label: string; show: boolean; lang: Lang }) {
   const [hidden, setState] = useState(false);
   useEffect(() => {
     setState(ATTR[panel] in document.documentElement.dataset);
@@ -39,7 +40,7 @@ function Toggle({ panel, label, show }: { panel: Panel; label: string; show: boo
         setState(!hidden);
         setHidden(panel, !hidden);
       }}
-      title={hidden ? `Show ${label.toLowerCase()}` : `Hide ${label.toLowerCase()}`}
+      title={hidden ? STRINGS[lang].show(label) : STRINGS[lang].hide(label)}
     >
       <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <rect x="3" y="4" width="18" height="16" rx="2" />
@@ -50,11 +51,12 @@ function Toggle({ panel, label, show }: { panel: Panel; label: string; show: boo
   );
 }
 
-export default function PanelToggles({ hasToc }: { hasToc: boolean }) {
+export default function PanelToggles({ hasToc, lang }: { hasToc: boolean; lang: Lang }) {
+  const words = STRINGS[lang];
   return (
-    <div className="panel-toggles" role="group" aria-label="Page layout">
-      <Toggle panel="nav" label="Pages" show />
-      <Toggle panel="toc" label="On this page" show={hasToc} />
+    <div className="panel-toggles" role="group" aria-label={words.pageLayout}>
+      <Toggle panel="nav" label={words.pages} show lang={lang} />
+      <Toggle panel="toc" label={words.onThisPage} show={hasToc} lang={lang} />
     </div>
   );
 }

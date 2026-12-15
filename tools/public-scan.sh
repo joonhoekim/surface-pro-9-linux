@@ -11,8 +11,8 @@
 #
 # Kinds:
 #   hangul     Hangul text. The tree is English. Allowed: output strings (not comment lines) of the
-#              Windows tools under tools/windows/, and the Korean localisation of the settings app
-#              (HANGUL_FILES below).
+#              Windows tools under tools/windows/, the Korean translations of the documents (*.ko.md),
+#              and the Korean localisation of the settings app and of the website (HANGUL_FILES below).
 #   address    a token shaped like a MAC or Bluetooth address (aa:bb:cc:dd:ee:ff, aa-bb-..., or
 #              twelve hex digits after Dev_ / BTHLE / addr). Allowed: the synthetic values in
 #              ADDRESS_OK, which the pen tools' tests and examples use.
@@ -56,6 +56,8 @@ HANGUL_FILES='
 helper/crates/sp9-settings/src/i18n/ko.rs
 helper/data/io.github.joonhoekim.OpenDeviceHelper.SurfacePro9.desktop
 helper/data/io.github.joonhoekim.OpenDeviceHelper.SurfacePro9.metainfo.xml
+site/lib/lang.ts
+site/lib/home-text.ts
 '
 
 ADDRESS_RE='(?<![0-9A-Fa-f:-])([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}(?![0-9A-Fa-f:-])|(?i:dev_|bthle[a-z]*[\\#_]|addr(ess)?[=: ]+)[0-9A-Fa-f]{12}(?![0-9A-Fa-f])'
@@ -113,6 +115,7 @@ scan_file() { # scan_file FILE REL (REL: path relative to the scanned root, for 
 	if ! in_list "$rel" "$HANGUL_FILES"; then
 		while IFS=: read -r n text; do
 			case $rel in
+				*.ko.md) continue ;;
 				tools/windows/*.md) ;;
 				tools/windows/*) grep -qP "$COMMENT_RE" <<<"$text" || continue ;;
 			esac

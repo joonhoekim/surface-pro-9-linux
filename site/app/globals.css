@@ -20,7 +20,6 @@
   --focus: #0f766e;
   --warn-bg: #fff6dc;
   --warn-border: #e0b324;
-  --warn-dot: #b07d00;
   /* verdicts and test results */
   --c-works: #1f8a3d;
   --c-caveat: #6aa84f;
@@ -56,7 +55,6 @@
     --focus: #5ad1c2;
     --warn-bg: #2a2410;
     --warn-border: #8a6d12;
-    --warn-dot: #e6b422;
     --c-works: #3fb35f;
     --c-caveat: #8cc56f;
     --c-partial: #d9ae22;
@@ -86,7 +84,6 @@
   --focus: #5ad1c2;
   --warn-bg: #2a2410;
   --warn-border: #8a6d12;
-  --warn-dot: #e6b422;
   --c-works: #3fb35f;
   --c-caveat: #8cc56f;
   --c-partial: #d9ae22;
@@ -246,6 +243,23 @@ img {
 .theme-toggle:hover {
   border-color: var(--border-strong);
 }
+/* the link to this page in the other language, beside the theme button */
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  background: var(--bg-raised);
+  color: var(--fg);
+  border-radius: 999px;
+  padding: 0.3rem 0.65rem;
+  font-size: 0.85rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.lang-switch:hover {
+  border-color: var(--border-strong);
+}
 
 .site-footer {
   margin-top: auto;
@@ -270,18 +284,17 @@ img {
   padding: 3.5rem 0 2rem;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: "eyebrow" "title" "lead" "stack" "status" "cta";
+  grid-template-areas: "eyebrow" "title" "lead" "stack" "cta";
 }
 .hero > .eyebrow { grid-area: eyebrow; }
 .hero > h1 { grid-area: title; }
 .hero > .lead { grid-area: lead; }
-.hero > .status-badge { grid-area: status; }
 .hero > .cta { grid-area: cta; }
 @media (min-width: 1000px) {
   .hero {
     grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-    grid-template-rows: auto auto auto 1fr auto;
-    grid-template-areas: "eyebrow stack" "title stack" "lead stack" "status stack" "cta cta";
+    grid-template-rows: auto auto 1fr auto;
+    grid-template-areas: "eyebrow stack" "title stack" "lead stack" "cta cta";
     column-gap: 2.5rem;
   }
   .stack {
@@ -355,26 +368,6 @@ img {
   font-size: 0.85rem;
 }
 
-.status-badge {
-  display: flex;
-  gap: 0.75rem;
-  align-items: flex-start;
-  max-width: 44rem;
-  background: var(--warn-bg);
-  border: 1px solid var(--warn-border);
-  border-radius: var(--radius);
-  padding: 0.85rem 1rem;
-  margin-bottom: 1.75rem;
-}
-.status-dot {
-  flex: none;
-  width: 0.7rem;
-  height: 0.7rem;
-  margin-top: 0.45rem;
-  border-radius: 50%;
-  background: var(--warn-dot);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--warn-dot) 25%, transparent);
-}
 .cta {
   display: flex;
   flex-wrap: wrap;
@@ -495,9 +488,8 @@ img {
   align-content: start;
   column-gap: 0.55rem;
   row-gap: 0.15rem;
-  padding: 0.65rem 0.85rem;
+  padding: 0.75rem 0.9rem;
   border: 1px solid var(--border);
-  border-left-width: 4px;
   border-radius: var(--radius);
 }
 .hw-item .swatch {
@@ -514,11 +506,6 @@ img {
   font-size: 0.9rem;
   line-height: 1.4;
 }
-.v-works-edge { border-left-color: var(--c-works); }
-.v-caveat-edge { border-left-color: var(--c-caveat); }
-.v-partial-edge { border-left-color: var(--c-partial); }
-.v-broken-edge { border-left-color: var(--c-broken); }
-.v-unverified-edge { border-left-color: var(--c-unverified); }
 
 /* tests: one bar per area of the test plan */
 .test-areas {
@@ -723,6 +710,22 @@ img {
 .doc-path a:hover {
   color: var(--accent);
   text-decoration: underline;
+}
+/* a document that is in the other language only: its language, after its name */
+.nav-lang {
+  margin-left: 0.4rem;
+  padding: 0 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 0.72rem;
+  font-weight: 400;
+  white-space: nowrap;
+}
+/* under the title: a document without a page in the other language, a translation behind its English */
+.doc-only {
+  margin: -0.9rem 0 1.5rem;
+  color: var(--fg-muted);
+  font-size: 0.9rem;
 }
 .doc > h1 {
   font-size: clamp(1.8rem, 4vw, 2.3rem);
@@ -1195,6 +1198,9 @@ html[data-nav-hidden][data-toc-hidden] .doc {
   }
   .theme-toggle {
     padding: 0.35rem;
+  }
+  .lang-switch {
+    padding: 0.35rem 0.5rem;
   }
   .hero {
     padding-top: 2rem;

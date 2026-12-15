@@ -161,7 +161,7 @@ kernel with its headers (`linux-headers-surface`), now and when a kernel arrives
   (`cat /usr/src/sp9-*/kernels`); for any other release DKMS skips the build (it does not fail) and the kernel's own
   modules load, without this project's camera, USB-C, Type Cover, touch and pen-coupling fixes
   ([kernel updates](install.md#kernel-updates)). An `sp9-dkms` update that covers the new release comes through the
-  repository when there is one; there is no schedule for it. `sp9-ctl packages` shows the state
+  repository when there is one. `sp9-ctl packages` shows the state
   as "not covered". To keep a covered kernel, hold linux-surface's packages and release them once `sp9-dkms` lists
   the new release:
 

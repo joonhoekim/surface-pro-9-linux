@@ -19,6 +19,7 @@ import remarkGfm from "remark-gfm";
 import { toString } from "mdast-util-to-string";
 import type { Root, Table, TableRow } from "mdast";
 import { REPO_ROOT } from "./config";
+import { KO_HARDWARE_COLUMNS, STRINGS, type Lang } from "./lang";
 
 class FactsError extends Error {
   constructor(file: string, what: string) {
@@ -64,13 +65,7 @@ function tablesWith(tree: Root, columns: string[]): { table: Table; heading: str
 
 export type Verdict = "works" | "caveat" | "partial" | "unverified" | "broken";
 
-export const VERDICT_LABEL: Record<Verdict, string> = {
-  works: "works",
-  caveat: "works, with open items",
-  partial: "partial",
-  unverified: "unverified",
-  broken: "does not work",
-};
+export const VERDICT_LABEL: Record<Lang, Record<Verdict, string>> = { en: STRINGS.en.verdicts, ko: STRINGS.ko.verdicts };
 
 export interface HardwareRow {
   name: string;
@@ -89,7 +84,27 @@ function classifyVerdict(text: string): Verdict | null {
   return null;
 }
 
-export function getHardware(): HardwareRow[] {
+/**
+ * The hardware rows for a reader of `lang`. The verdict kind is always read from README.md; the
+ * Korean names and verdict words come from the same table of README.ko.md (KO_HARDWARE_COLUMNS),
+ * row by row, while it has the same rows. Otherwise the English rows, with a warning.
+ */
+export function getHardware(lang: Lang = "en"): HardwareRow[] {
+  const rows = getEnglishHardware();
+  if (lang === "en" || !fs.existsSync(path.join(REPO_ROOT, "README.ko.md"))) return rows;
+  const found = tablesWith(parse("README.ko.md"), KO_HARDWARE_COLUMNS);
+  const table = found.length === 1 ? found[0] : null;
+  if (!table || table.table.children.length - 1 !== rows.length) {
+    console.warn("site: README.ko.md has no hardware table with the rows of README.md; the Korean landing page shows the English rows");
+    return rows;
+  }
+  return rows.map((r, i) => {
+    const c = cells(table.table.children[i + 1]);
+    return { ...r, name: c[table.idx[0]] || r.name, verdict: c[table.idx[1]] || r.verdict };
+  });
+}
+
+function getEnglishHardware(): HardwareRow[] {
   const file = "README.md";
   const found = tablesWith(parse(file), ["hardware", "verdict"]);
   if (found.length !== 1) {
@@ -117,13 +132,7 @@ export function getHardware(): HardwareRow[] {
 
 export type TestResult = "pass" | "partial" | "fail" | "unverified" | "norecord";
 
-export const RESULT_LABEL: Record<TestResult, string> = {
-  pass: "pass",
-  partial: "partial",
-  fail: "fail",
-  unverified: "unverified",
-  norecord: "no record",
-};
+export const RESULT_LABEL: Record<Lang, Record<TestResult, string>> = { en: STRINGS.en.results, ko: STRINGS.ko.results };
 
 export const RESULT_ORDER: TestResult[] = ["pass", "partial", "fail", "unverified", "norecord"];
 
@@ -159,18 +168,33 @@ function lastCommitDate(file: string): string | null {
   }
 }
 
-export function getTests(): TestSummary {
+/** "## Area (PREFIX)" headings of a test plan: prefix -> area name. */
+function areaTitles(file: string): Map<string, string> {
+  const titles = new Map<string, string>();
+  for (const node of parse(file).children) {
+    if (node.type !== "heading") continue;
+    const m = /^(.+?)\s*\(([A-Z][A-Z0-9]*)\)$/.exec(toString(node).trim());
+    if (m) titles.set(m[2], m[1]);
+  }
+  return titles;
+}
+
+/** The test summary, with the area names of the test plan in `lang` (docs/test-plan.ko.md for Korean, while it has them). */
+export function getTests(lang: Lang = "en"): TestSummary {
+  const summary = getEnglishTests();
+  const koPlan = "docs/test-plan.ko.md";
+  if (lang === "en" || !fs.existsSync(path.join(REPO_ROOT, koPlan))) return summary;
+  const titles = areaTitles(koPlan);
+  return { ...summary, areas: summary.areas.map((a) => ({ ...a, title: titles.get(a.prefix) ?? a.title })) };
+}
+
+function getEnglishTests(): TestSummary {
   const planFile = "docs/test-plan.md";
   const resultsFile = "docs/test-results.md";
 
   // The plan: which IDs exist, and the name of each area ("## Pen (PEN)").
   const plan = parse(planFile);
-  const titles = new Map<string, string>();
-  for (const node of plan.children) {
-    if (node.type !== "heading") continue;
-    const m = /^(.+?)\s*\(([A-Z][A-Z0-9]*)\)$/.exec(toString(node).trim());
-    if (m) titles.set(m[2], m[1]);
-  }
+  const titles = areaTitles(planFile);
   const planned: string[] = [];
   for (const { table, idx } of tablesWith(plan, ["id"])) {
     for (const r of table.children.slice(1)) {
