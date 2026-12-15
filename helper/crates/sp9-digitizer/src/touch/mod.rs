@@ -23,7 +23,7 @@ pub struct TouchPipeline {
 impl TouchPipeline {
     pub fn new(config: &ContactsConfig, geometry: &Geometry) -> TouchPipeline {
         TouchPipeline {
-            detector: detect::Detector::new(config.activation_threshold, config.deactivation_threshold, config.neutral_offset),
+            detector: detect::Detector::new(config),
             tracker: track::Tracker::new(config, geometry),
             detections: Vec::new(),
             contacts: Vec::new(),
@@ -32,7 +32,7 @@ impl TouchPipeline {
 
     /// Changes thresholds and limits without disturbing the contacts on the screen.
     pub fn set_config(&mut self, config: &ContactsConfig, geometry: &Geometry) {
-        self.detector.set_thresholds(config.activation_threshold, config.deactivation_threshold, config.neutral_offset);
+        self.detector.set_config(config);
         self.tracker.set_config(config, geometry);
     }
 

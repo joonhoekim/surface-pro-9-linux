@@ -477,11 +477,12 @@ Verdict: works; the speaker filter does not limit the 100 Hz–1 kHz range (meas
 - **Observed**, with the current filter. Music at 25, 50, 75 and 100 % volume has no audible distortion, and
   left and right are correct (`speaker-test`, AUD-1). Switching the filter off and on at 100 % makes no large
   audible difference; the filter makes nothing worse (AUD-2).[^speaker-listen]
-- **Measured, not yet installed: volume scale.** PipeWire's cubic volume makes the lower half of the slider
+- **Measured: volume scale.** PipeWire's cubic volume makes the lower half of the slider
   almost inaudible (50 % = −18.1 dB, where Windows gives −10.3 dB). The filter now takes the volume itself and
   applies the Windows slider scale; run as a separate PipeWire instance it is within 0.1 dB of the Windows table
   from 20 to 100 % on the digital path, and recordings at 1 kHz follow it (AUD-7,
-  [audio.md](research/gaps/audio.md) G9). Not yet checked on an installed system or by listening.
+  [audio.md](research/gaps/audio.md) G9). On the installed system the speakers play at the restored volume after a
+  reboot, before the volume is touched (observed). The low end of the slider is not yet checked by listening.
 - **Responsible.** Option `speakers.enable`: the PipeWire filter chain
   [`60-sp9-speakers.conf`](../userspace/platform/pipewire/pipewire.conf.d/60-sp9-speakers.conf) (high-pass,
   a cut at 3.7 kHz, limiter; each stage rests on a measurement of this device), the WirePlumber rule

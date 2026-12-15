@@ -58,8 +58,14 @@ a release fixes is the set of patches on them.
 
 - The speaker filter sink applies the Windows volume scale (gain = slider^1.7) instead of PipeWire's cubic one,
   so the lower half of the slider is no longer almost silent. Measured on the digital path and at 1 kHz with the
-  internal microphones; not yet checked by listening. A stored volume is read as the same percentage, so it is
+  internal microphones; the low end of the slider is not yet checked by listening. A stored volume is read as the same percentage, so it is
   louder at first (+7.8 dB at 50 %).
+
+### Fixed
+
+- `sp9-digitizerd`: short swipes scroll as far as the finger moves instead of being cut short or taken for a tap. A contact that is
+  down is followed below the activation threshold (`touch.contacts.hold_threshold`), and a jump of its angle no longer holds back its
+  position.
 
 ## [0.1.0] - 2026-11-21
 
