@@ -1,4 +1,4 @@
-<!-- source-blob: 0c059f50ff1f -->
+<!-- source-blob: d335494908ea -->
 # packaging/libcamera: sp9-libcamera (실험적)
 
 **실험적이고 opt-in이다.** `sp9-libcamera`는 Debian, Ubuntu, Arch용 네이티브 패키지로,
@@ -19,9 +19,9 @@ NixOS에서 같은 libcamera와 패치로 동작한다(관찰, [docs/test-result
 
 | 경로 | 내용 |
 |---|---|
-| `/usr/lib/sp9-libcamera/lib/` | 패치 열 개를 넣은 libcamera 0.8.0(`libcamera.so.0.8`, `libcamera-base.so.0.8`). IPA 모듈 `libcamera/ipa/ipa_softisp.so`와 그 서명 |
+| `/usr/lib/sp9-libcamera/lib/` | [`userspace/libcamera`](../../userspace/libcamera/README.ko.md)의 패치를 넣은 libcamera 0.8.0(`libcamera.so.0.8`, `libcamera-base.so.0.8`). IPA 모듈 `libcamera/ipa/ipa_softisp.so`와 그 서명 |
 | `/usr/lib/sp9-libcamera/libexec/libcamera/` | IPA proxy(모듈이 격리되어 돌 때 쓴다) |
-| `/usr/lib/sp9-libcamera/share/libcamera/ipa/softisp/` | 패치 0010의 `ov5693.yaml`과 `ov13858.yaml`을 포함한 튜닝 파일 |
+| `/usr/lib/sp9-libcamera/share/libcamera/ipa/softisp/` | 패치 0010과 0021의 `ov5693.yaml`과 `ov13858.yaml`을 포함한 튜닝 파일 |
 | `/usr/lib/sp9-libcamera/bin/cam` | 이 libcamera를 대상으로 빌드한 libcamera의 시험 프로그램 |
 | `/usr/lib/sp9-libcamera/spa-0.2/libcamera/libspa-libcamera.so` | PipeWire의 libcamera SPA 플러그인. 배포판이 내놓는 PipeWire 버전의 소스로, 이 libcamera를 대상으로 빌드한다 |
 | `/usr/lib/systemd/user/pipewire.service.d/sp9-libcamera.conf`, `.../wireplumber.service.d/sp9-libcamera.conf` | `SPA_PLUGIN_DIR=/usr/lib/sp9-libcamera/spa-0.2:<distribution SPA directory>` |

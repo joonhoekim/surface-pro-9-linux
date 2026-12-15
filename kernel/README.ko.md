@@ -1,4 +1,4 @@
-<!-- source-blob: 7d726ad57aa3 -->
+<!-- source-blob: 34141ea4f81f -->
 # kernel/
 
 고정된 base 위에 얹는 패치 시리즈다. 커널 포크는 없다. base를 받아 linux-surface 시리즈와
