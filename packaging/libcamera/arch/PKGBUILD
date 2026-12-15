@@ -44,6 +44,23 @@ _patches=(
   0008-libcamera-software_isp-Let-the-IPA-move-the-focus-le.patch
   0009-ipa-softisp-Add-a-contrast-detection-autofocus.patch
   0010-ipa-softisp-Add-tuning-files-for-ov5693-and-ov13858.patch
+  0011-libcamera-software_isp-Allow-lens-shading-gains-up-t.patch
+  0012-ipa-softisp-agc-Account-for-the-lens-shading-gain.patch
+  0013-ipa-softisp-blc-Subtract-veiling-flare.patch
+  0014-libcamera-shaders-Apply-the-contrast-curve-after-the.patch
+  0015-ipa-softisp-adjust-Take-default-contrast-and-saturat.patch
+  0016-libcamera-software_isp-Add-noise-reduction-and-sharp.patch
+  0017-ipa-softisp-af-Climb-the-contrast-from-the-current-p.patch
+  0018-ipa-softisp-awb-Account-for-the-lens-shading-gains.patch
+  0019-ipa-softisp-Allow-exposures-longer-than-the-default-.patch
+  0020-ipa-softisp-agc-Apply-the-digital-gain.patch
+  0021-ipa-softisp-Calibrate-ov5693-and-ov13858-for-the-Sur.patch
+  0022-libcamera-software_isp-Filter-the-chroma-on-a-mipmap.patch
+  0023-ipa-softisp-Correct-the-statistics-for-the-flare-and.patch
+  0024-libcamera-software_isp-Add-a-temporal-noise-filter.patch
+  0025-ipa-softisp-Turn-on-the-temporal-noise-filter-for-th.patch
+  0026-libcamera-shaders-Remove-isolated-pixels-in-the-deno.patch
+  0027-pipeline-simple-Capture-the-full-sensor-resolution-f.patch
 )
 source=(
   "libcamera::git+https://git.libcamera.org/libcamera/libcamera.git#tag=v${_lcver}"
@@ -59,6 +76,8 @@ sha256sums=(
   'SKIP'
   'SKIP'
   'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
+  'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
+  'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
 )
 
 prepare() {
