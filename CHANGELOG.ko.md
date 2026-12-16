@@ -1,4 +1,4 @@
-<!-- source-blob: d91f3af72a5a -->
+<!-- source-blob: a41ea51f1ab7 -->
 # 변경 기록
 
 이 프로젝트의 주목할 만한 변경을 모두 여기 기록한다. 형식은
@@ -8,6 +8,8 @@
 고치는 것은 그 위에 얹는 패치의 집합이다.
 
 ## [Unreleased]
+
+## [0.2.0] - 2026-12-16
 
 ### 추가
 
@@ -143,5 +145,6 @@
 - 대부분의 로컬 커널 패치는 [PROVENANCE.md](kernel/PROVENANCE.ko.md)에서 미확인으로 표시되어 있다; IR 카메라에는 드라이버가
   없다; 사람이나 두 번째 기기가 필요한 시험은 남아 있다([docs/test-results.md](docs/test-results.ko.md)).
 
-[Unreleased]: https://github.com/joonhoekim/surface-pro-9-linux/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/joonhoekim/surface-pro-9-linux/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/joonhoekim/surface-pro-9-linux/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/joonhoekim/surface-pro-9-linux/releases/tag/v0.1.0
