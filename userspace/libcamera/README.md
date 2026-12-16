@@ -47,8 +47,19 @@ build files and the tuning files ([REUSE.toml](../../REUSE.toml) has it per patc
 | `0025` ipa: softisp: Turn on the temporal noise filter for the Surface Pro 9 | A weight of 0.35 for the new frame: frame to frame noise of a still scene about 35% lower |
 | `0026` libcamera: shaders: Remove isolated pixels in the denoise pass | The luma of a pixel stays within the range of its 8 neighbours, and the sharpening overshoot within 30% of that range: no dots from defective pixels and sharpened noise |
 | `0027` pipeline: simple: Capture the full sensor resolution for the GPU ISP | With the GPU software ISP the largest sensor mode is used, so 1920x1080 on the rear camera comes from the full resolution instead of a mode that skips pixels: about 1.6 times the detail at the same frame rate |
+| `0028` ipa: awb: Take the first white balance result of a session at once | The first result is applied as it is and the next ones are averaged, instead of moving a fifth of the way every four frames from the 5000 K starting point. The first frame, which may be black, is left out |
+| `0029` ipa: softisp: Compute parameters before the first frame | The first frame after the camera is opened has black level, white balance, colour correction, lens shading correction and noise reduction too |
+| `0030` ipa: softisp: lsc: Load the table again in each session | A session that started within 100 K of where the previous one ended kept the old lens shading table and regulated exposure and white balance as if there were none |
+| `0031` libcamera: software_isp: Gather focus statistics of every frame on request | The autofocus can have the contrast of every frame during a scan, not only of every fourth |
+| `0032` ipa: softisp: Order the autofocus after Agc for the Surface Pro 9 | The order `0033` needs in the tuning file of the rear camera, and its fine focus step |
+| `0033` ipa: softisp: af: Check the result and allow a lens that moves each frame | Autofocus compares the contrast at the final position to the peak and scans once more when it is lower, waits until the exposure has reached what the regulation asks for, and starts a session where the previous one focused. With `lensDelay` in the tuning data the lens moves with every frame instead of waiting four frames at each position. That is off here: the delay of this lens is not measured |
 
-On the device: with these patches the lines are gone and the exposure settles within a few frames (measured
+**Patches 0028–0033 have not been tested on a Surface Pro 9.** They come from the work on the cameras of another
+tablet ([tb323fu-linux](https://github.com/joonhoekim/tb323fu-linux)) and from reading the code. Checked so far: the
+whole series applies to 0.8.0 and builds, and the white balance, lens shading and autofocus code was run against
+simulated statistics. The measurements below and in camera.md were made without them.
+
+On the device: with the patches up to 0027 the lines are gone and the exposure settles within a few frames (measured
 with `cam` and through PipeWire; observed in a camera application). The autofocus sweeps the lens and reports
 its state (measured). With it the rear camera focuses (observed); the dioptre scale of the lens range is not
 measured. Colour is uncalibrated (grey-world white balance, no colour correction matrix).

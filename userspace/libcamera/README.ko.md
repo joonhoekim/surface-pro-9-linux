@@ -1,4 +1,4 @@
-<!-- source-blob: e0e732eab79e -->
+<!-- source-blob: 7842ef3b3004 -->
 # userspace/libcamera
 
 [libcamera](https://libcamera.org) 0.8.0용 패치: Surface Pro 9의 두 카메라가 simple 파이프라인 핸들러와 그 소프트웨어 ISP(SoftISP)에 필요로 하는 것이다. 패치하지 않은 libcamera에서는 처리된 영상에 일정한 간격으로 보라색 줄이 생기고, 노출이 맞지 않거나 출렁이고, 후면 카메라에 초점 조절이 없으며, 0.8.0은 이 기기에서 프레임을 전혀 내보내지 않는다. 각 패치의 근거가 된 측정은 [docs/research/gaps/camera.md](../../docs/research/gaps/camera.ko.md) 6절과 패치 헤더에 있다.
@@ -36,6 +36,14 @@ NixOS 모듈(`hardware.surface-pro-9.camera.libcamera`, 기본으로 켜짐)은 
 | `0025` ipa: softisp: Turn on the temporal noise filter for the Surface Pro 9 | 새 프레임 가중치 0.35: 정지 장면의 프레임 사이 잡음이 약 35% 낮다 |
 | `0026` libcamera: shaders: Remove isolated pixels in the denoise pass | 화소의 휘도를 이웃 8개의 범위 안에, 샤프닝 오버슈트를 그 범위의 30% 안에 둔다. 결함 화소와 샤프닝된 잡음이 만드는 점이 없다 |
 | `0027` pipeline: simple: Capture the full sensor resolution for the GPU ISP | GPU 소프트웨어 ISP에서는 가장 큰 센서 모드를 쓰므로, 후면 카메라의 1920x1080이 화소를 건너뛰는 모드 대신 전체 해상도에서 나온다. 같은 프레임 속도에서 세부가 약 1.6배 |
+| `0028` ipa: awb: Take the first white balance result of a session at once | 첫 결과는 그대로 적용하고 다음 결과부터 평균한다. 전에는 5000 K의 시작값에서 네 프레임마다 차이의 5분의 1씩 움직였다. 검을 수 있는 첫 프레임은 뺀다 |
+| `0029` ipa: softisp: Compute parameters before the first frame | 카메라를 연 뒤의 첫 프레임에도 블랙 레벨, 화이트 밸런스, 색 보정, 렌즈 음영 보정, 잡음 제거가 들어간다 |
+| `0030` ipa: softisp: lsc: Load the table again in each session | 이전 세션이 끝난 색온도와 100 K 안에서 시작한 세션은 이전 렌즈 음영 표를 그대로 쓰고, 노출과 화이트 밸런스를 표가 없는 것처럼 조절했다 |
+| `0031` libcamera: software_isp: Gather focus statistics of every frame on request | 자동 초점이 스캔하는 동안 네 프레임마다가 아니라 모든 프레임의 대비를 받을 수 있다 |
+| `0032` ipa: softisp: Order the autofocus after Agc for the Surface Pro 9 | 후면 카메라 튜닝 파일에서 `0033`에 필요한 순서와 세밀한 초점 단계 |
+| `0033` ipa: softisp: af: Check the result and allow a lens that moves each frame | 자동 초점이 마지막 위치의 대비를 피크와 비교해 낮으면 한 번 더 스캔하고, 노출이 노출 제어가 요구하는 값에 이를 때까지 기다리며, 이전 세션이 초점을 맞춘 위치에서 시작한다. 튜닝 데이터에 `lensDelay`가 있으면 위치마다 네 프레임을 기다리지 않고 프레임마다 렌즈를 움직인다. 여기서는 꺼져 있다: 이 렌즈의 지연을 측정하지 않았다 |
 
-기기에서: 이 패치들로 줄이 사라지고 노출이 몇 프레임 안에 자리를 잡는다(`cam`과 PipeWire를 통해 측정, 카메라 애플리케이션에서 관찰). 자동 초점은 렌즈를 훑고 상태를 보고한다(측정). 이것으로 후면 카메라가 초점을 맞춘다(관찰). 렌즈 범위의 디옵터 눈금은 측정하지 않았다. 색은 보정되지 않았다(grey-world 화이트 밸런스, 색 보정 행렬 없음).
+**패치 0028–0033은 Surface Pro 9에서 시험하지 않았다.** 다른 태블릿의 카메라 작업([tb323fu-linux](https://github.com/joonhoekim/tb323fu-linux))과 코드 검토에서 나온 것이다. 지금까지 확인한 것: 전체 시리즈가 0.8.0에 적용되고 빌드되며, 화이트 밸런스, 렌즈 음영, 자동 초점 코드를 모의 통계로 돌려 보았다. 아래와 camera.md의 측정은 이 패치들 없이 한 것이다.
+
+기기에서: 0027까지의 패치로 줄이 사라지고 노출이 몇 프레임 안에 자리를 잡는다(`cam`과 PipeWire를 통해 측정, 카메라 애플리케이션에서 관찰). 자동 초점은 렌즈를 훑고 상태를 보고한다(측정). 이것으로 후면 카메라가 초점을 맞춘다(관찰). 렌즈 범위의 디옵터 눈금은 측정하지 않았다. 색은 보정되지 않았다(grey-world 화이트 밸런스, 색 보정 행렬 없음).
 상태는 [docs/hardware-status.md](../../docs/hardware-status.ko.md)에, CAM-2, CAM-4, CAM-7 행은 [docs/test-results.md](../../docs/test-results.ko.md)에 있다. 측정에 쓴 캡처 도구는 [`tools/linux/`](../../tools/README.ko.md)의 `cam-raw.sh`, `cam-raw-stats.py`, `cam-ctrl-delay.c`, `cam-focus-sweep.c`, `cam-af-check.sh`다.

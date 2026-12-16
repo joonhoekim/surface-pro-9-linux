@@ -53,6 +53,10 @@ a release fixes is the set of patches on them.
 - libcamera patches 0022–0027: chroma noise filtered on a mipmap level, flare and lens shading taken out of the
   exposure and white balance statistics, a temporal noise filter, no dots from defective pixels and sharpening, and
   the full sensor resolution for the GPU software ISP ([camera.md](docs/research/gaps/camera.md) 6.8).
+- libcamera patches 0028–0033, not yet tested on a Surface Pro 9: the first white balance result is applied at once,
+  the first frame is processed with parameters, the lens shading table is loaded again in each session, and the
+  autofocus checks its result, waits for the exposure and starts where the previous session focused
+  ([userspace/libcamera](userspace/libcamera/README.md)).
 
 ### Changed
 

@@ -19,7 +19,7 @@ node_of() { for d in /sys/class/video4linux/*; do case "$(cat "$d/name")" in "$1
 
 echo "libcamera autofocus, 8 s"
 LIBCAMERA_LOG_LEVELS="IPASoftIspAf:DEBUG" cam -c 1 -s width=1920,height=1080,pixelformat=XBGR8888 -C240 --metadata >"$out/af-$tag.log" 2>&1 || true
-grep -E "Lens range|Scan from|Coarse peak|Focused at|Nothing to focus" "$out/af-$tag.log" | sed 's/^.*af.cpp:[0-9]* /  /'
+grep -E "Lens range|[Ss]can from|peak at|Focused at|contrast|[Nn]othing to focus" "$out/af-$tag.log" | sed 's/^.*af.cpp:[0-9]* /  /'
 grep -E "AfState|LensPosition" "$out/af-$tag.log" | tail -2 | sed 's/^\s*/  final /'
 
 echo "raw sweep, 6 s (exposure and gain as libcamera left them)"

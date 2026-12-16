@@ -1,0 +1,47 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Joonhoe Kim <26rote@gmail.com>
+Date: Wed, 16 Dec 2026 09:58:01 +0900
+Subject: [PATCH] ipa: softisp: Order the autofocus after Agc for the Surface
+ Pro 9
+
+The autofocus is about to compare the exposure of a frame to the one the
+regulation asks for after it, so it has to run after Agc.
+
+Set fineStep too, the step near a peak. It was ignored until now. Its
+default, a thirty-second of the range, is half the step the rear camera
+has been tested with; keep that one.
+
+Signed-off-by: Joonhoe Kim <26rote@gmail.com>
+---
+ src/ipa/softisp/data/ov13858.yaml | 10 ++++++----
+ 1 file changed, 6 insertions(+), 4 deletions(-)
+
+diff --git a/src/ipa/softisp/data/ov13858.yaml b/src/ipa/softisp/data/ov13858.yaml
+index 7285c39..29e489f 100644
+--- a/src/ipa/softisp/data/ov13858.yaml
++++ b/src/ipa/softisp/data/ov13858.yaml
+@@ -668,10 +668,6 @@ algorithms:
+   - Adjust:
+       contrast: 1.15
+       saturation: 1.0
+-  - Af:
+-      # dw9800k on a Surface Pro 9: the image changes between 400 and 800.
+-      lensRange: [400, 800]
+-      coarseStep: 25
+   - Agc:
+       # Exposure first up to one 30 fps frame, then gain to 6x, then
+       # exposure up to 50 ms (20 fps), then the rest of the gain.
+@@ -695,4 +691,10 @@ algorithms:
+             yTarget: 0.48
+       # Mains flicker period in microseconds: 8333 for 60 Hz, 10000 for 50 Hz.
+       flickerPeriod: 8333
++  - Af:
++      # After Agc: the scan waits until the exposure has settled.
++      # dw9800k on a Surface Pro 9: the image changes between 400 and 800.
++      lensRange: [400, 800]
++      coarseStep: 25
++      fineStep: 25
+ ...
+-- 
+2.56.1
+

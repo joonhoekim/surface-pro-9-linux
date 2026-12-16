@@ -61,6 +61,12 @@ _patches=(
   0025-ipa-softisp-Turn-on-the-temporal-noise-filter-for-th.patch
   0026-libcamera-shaders-Remove-isolated-pixels-in-the-deno.patch
   0027-pipeline-simple-Capture-the-full-sensor-resolution-f.patch
+  0028-ipa-awb-Take-the-first-white-balance-result-of-a-ses.patch
+  0029-ipa-softisp-Compute-parameters-before-the-first-fram.patch
+  0030-ipa-softisp-lsc-Load-the-table-again-in-each-session.patch
+  0031-libcamera-software_isp-Gather-focus-statistics-of-ev.patch
+  0032-ipa-softisp-Order-the-autofocus-after-Agc-for-the-Su.patch
+  0033-ipa-softisp-af-Check-the-result-and-allow-a-lens-tha.patch
 )
 source=(
   "libcamera::git+https://git.libcamera.org/libcamera/libcamera.git#tag=v${_lcver}"
@@ -77,7 +83,8 @@ sha256sums=(
   'SKIP'
   'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
   'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
-  'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
+  'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
+  'SKIP' 'SKIP' 'SKIP'
 )
 
 prepare() {

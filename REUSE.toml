@@ -167,14 +167,19 @@ path = [
   "userspace/libcamera/0019-*.patch", "userspace/libcamera/0020-*.patch",
   "userspace/libcamera/0022-*.patch", "userspace/libcamera/0023-*.patch",
   "userspace/libcamera/0024-*.patch", "userspace/libcamera/0026-*.patch",
-  "userspace/libcamera/0027-*.patch",
+  "userspace/libcamera/0027-*.patch", "userspace/libcamera/0028-*.patch",
+  "userspace/libcamera/0029-*.patch", "userspace/libcamera/0030-*.patch",
+  "userspace/libcamera/0031-*.patch", "userspace/libcamera/0033-*.patch",
 ]
 precedence = "override"
 SPDX-FileCopyrightText = "2026 Joonhoe Kim <26rote@gmail.com>"
 SPDX-License-Identifier = "LGPL-2.1-or-later"
 
 [[annotations]]
-path = ["userspace/libcamera/0021-*.patch", "userspace/libcamera/0025-*.patch"]
+path = [
+  "userspace/libcamera/0021-*.patch", "userspace/libcamera/0025-*.patch",
+  "userspace/libcamera/0032-*.patch",
+]
 precedence = "override"
 SPDX-FileCopyrightText = "2026 Joonhoe Kim <26rote@gmail.com>"
 SPDX-License-Identifier = "CC0-1.0"
