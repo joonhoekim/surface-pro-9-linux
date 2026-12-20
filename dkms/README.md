@@ -264,7 +264,9 @@ generated and container-tested in CI only. They read the adapter rating themselv
 the package does not ship patch 0010, and the helper reads that file instead of `input_power_limit`.
 
 The six 7.3.9 targets (Debian and Arch, revisions 1–3) were source-reviewed and generated locally.
-Their build and install checks run in the DKMS workflow, not on the host. Revision 1 keeps the same
+They passed CI container build and install checks on Ubuntu 24.04, Ubuntu 26.04 and Debian 13
+for Debian packages, and Arch for Arch packages. They have not been tested on the device.
+Revision 1 keeps the same
 main-package files as 7.3.6. Revisions 2–3 change the OV13858 lane/link configuration and rotation
 quirks, other models' registry nodes and the SP9 group name, OV7251 GPIO mapping, and charger probe
 and sysfs handling. Revision 2 also carries the original UCSI driver unchanged; revision 3 removes it.

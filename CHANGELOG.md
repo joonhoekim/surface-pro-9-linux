@@ -8,9 +8,16 @@ a release fixes is the set of patches on them.
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-20
+
+Also delivers the `0.2.1` digitizer fixes: stale force confirmations expire and hover is smoothed
+separately from ink ([details](https://joonhoekim.github.io/surface-pro-9-linux/docs/digitizerd/#15-hover-noise-and-stale-force-confirmations)).
+The `0.2.1` tag did not publish packages.
+
 ### Added
 
-- Reviewed DKMS inputs for linux-surface 7.3.9, Debian and Arch revisions 1–3. Hardware behaviour on
+- Reviewed DKMS inputs for linux-surface 7.3.9, Debian and Arch revisions 1–3, with CI container
+  build and install tests on Ubuntu 24.04, Ubuntu 26.04, Debian 13 and Arch. Hardware behaviour on
   these kernels has not been tested.
 
 ### Fixed
@@ -19,8 +26,9 @@ a release fixes is the set of patches on them.
   upstream kernels and fail on unreviewed changes. A rejected candidate no longer suppresses other
   candidates' tests. Tag releases no longer start a duplicate standalone DKMS run.
 - DKMS rebases preserve the newer kernels' camera configuration, registry groups and Bluetooth locking.
-  Where both charger fixes are upstream, carry that target's unmodified source so a shared package
-  still supports older kernels. Source review, exact release matching and build/install checks remain.
+  Per-kernel module lists leave the charger to the stock kernel where both fixes are upstream,
+  while the same package still builds its replacement for older kernels. Source review, exact release
+  matching and build/install checks remain.
 
 ## [0.2.1] - 2026-12-20
 
@@ -180,7 +188,8 @@ volume, heat under sustained load, standby) and the IR camera does not work.
 - Most local kernel patches are marked unverified in [PROVENANCE.md](kernel/PROVENANCE.md); the IR camera has no
   driver; tests that need a person or a second device are open ([docs/test-results.md](docs/test-results.md)).
 
-[Unreleased]: https://github.com/joonhoekim/surface-pro-9-linux/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/joonhoekim/surface-pro-9-linux/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/joonhoekim/surface-pro-9-linux/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/joonhoekim/surface-pro-9-linux/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/joonhoekim/surface-pro-9-linux/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/joonhoekim/surface-pro-9-linux/releases/tag/v0.1.0

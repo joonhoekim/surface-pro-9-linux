@@ -1,4 +1,4 @@
-<!-- source-blob: 3c459e6d1fbb -->
+<!-- source-blob: f09b2547f610 -->
 # dkms/
 
 이 저장소의 커널 패치를 linux-surface 패키지 커널 위의 DKMS 모듈로 만든 것이다. Debian/Ubuntu와 Arch용이다.
@@ -249,7 +249,8 @@ mok_certificate=/etc/dkms/keys/MOK.der      # DER certificate of the same key
 거기서 패키지는 패치 0010을 배포하지 않고, 도우미는 `input_power_limit` 대신 그 파일을 읽는다.
 
 7.3.9 대상 여섯 개(Debian과 Arch, 리비전 1–3)는 소스를 검토하고 로컬에서 생성했다.
-빌드·설치 검사는 호스트가 아니라 DKMS 워크플로에서 실행한다. 리비전 1의 주 패키지 파일은 7.3.6과 같다.
+Debian 패키지는 Ubuntu 24.04·26.04와 Debian 13에서, Arch 패키지는 Arch에서 CI 컨테이너 빌드·설치
+검사를 통과했다. 기기에서는 시험하지 않았다. 리비전 1의 주 패키지 파일은 7.3.6과 같다.
 리비전 2–3에서는 OV13858 lane·link 설정과 회전 quirk, 다른 모델의 registry 노드와 SP9 그룹 이름,
 OV7251 GPIO 매핑, 충전기 probe와 sysfs 처리가 바뀐다. 리비전 2에는 원래 UCSI 드라이버도 변경 없이 들어 있고,
 리비전 3에서는 다시 빠진다. rebase는 이 변경을 보존하고, 드라이버가 있으면 다시 더하지 않는다.

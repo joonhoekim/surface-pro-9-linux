@@ -1,4 +1,4 @@
-<!-- source-blob: 1b8631cdb8c2 -->
+<!-- source-blob: 12dbf0e5cca8 -->
 # 변경 기록
 
 이 프로젝트의 주목할 만한 변경을 모두 여기 기록한다. 형식은
@@ -9,16 +9,22 @@
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-20
+
+`0.2.1`의 디지타이저 수정도 배포한다. 오래된 힘 확인 횟수를 만료시키고 호버를 필기와 분리해 평활한다
+([상세](https://joonhoekim.github.io/surface-pro-9-linux/ko/docs/digitizerd/#15-호버-잡음과-오래된-힘-확인-횟수)). `0.2.1` 태그에서는 패키지가 게시되지 않았다.
+
 ### 추가
 
-- linux-surface 7.3.9의 검토한 DKMS 입력(Debian과 Arch, 리비전 1–3). 이 커널들의 기기 동작은 시험하지 않았다.
+- linux-surface 7.3.9의 검토한 DKMS 입력(Debian과 Arch, 리비전 1–3). Ubuntu 24.04·26.04, Debian 13, Arch에서
+  CI 컨테이너 빌드·설치 검사를 통과했다. 이 커널들의 기기 동작은 시험하지 않았다.
 
 ### 수정
 
 - 릴리스 DKMS 검사는 고정된 검토 대상만 사용한다. 일일·명시적 수동 실행은 새 업스트림 커널을 계속 추적하고,
   검토하지 않은 변경에서 실패한다. 거부된 후보가 다른 후보의 시험을 막지 않으며, 태그 릴리스의 별도 중복 DKMS 실행을 없앴다.
-- DKMS rebase가 새 커널의 카메라 설정, registry 그룹, Bluetooth 잠금을 보존한다. 충전기 수정 둘이 모두
-  업스트림에 있으면 그 대상의 수정하지 않은 소스를 넣어 같은 패키지가 이전 커널도 지원하게 한다.
+- DKMS rebase가 새 커널의 카메라 설정, registry 그룹, Bluetooth 잠금을 보존한다. 커널별 모듈 목록을 써서
+  충전기 수정 둘이 업스트림에 있으면 기본 모듈을 쓰고, 같은 패키지가 이전 커널용 대체 모듈만 빌드하게 한다.
   소스 검토, 정확한 릴리스 매칭, 빌드·설치 검사는 유지한다.
 
 
@@ -169,7 +175,8 @@
 - 대부분의 로컬 커널 패치는 [PROVENANCE.md](kernel/PROVENANCE.ko.md)에서 미확인으로 표시되어 있다; IR 카메라에는 드라이버가
   없다; 사람이나 두 번째 기기가 필요한 시험은 남아 있다([docs/test-results.md](docs/test-results.ko.md)).
 
-[Unreleased]: https://github.com/joonhoekim/surface-pro-9-linux/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/joonhoekim/surface-pro-9-linux/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/joonhoekim/surface-pro-9-linux/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/joonhoekim/surface-pro-9-linux/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/joonhoekim/surface-pro-9-linux/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/joonhoekim/surface-pro-9-linux/releases/tag/v0.1.0
