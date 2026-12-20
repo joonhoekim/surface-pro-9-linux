@@ -181,7 +181,7 @@ modules_of() { # PACKAGE: module conf files of that package
 
 load_module() {
 	NAME= DIR= FILES= PATCHES= UPSTREAM= ALT_PATCHES= SUPERSEDED= PUBLIC_HEADERS= GENKSYMS_PATCH=
-	DKMS_PATCHES= KBUILD= KBUILD_DROP= CHECK_CRCS= LS_PATCHES= PACKAGE=main
+	DKMS_PATCHES= KBUILD= KBUILD_DROP= CHECK_CRCS= LS_PATCHES= STOCK_FALLBACK=0 PACKAGE=main
 	. "$1"
 }
 
@@ -233,17 +233,28 @@ module_variant() {
 		elif GIT_CEILING_DIRECTORIES=$w git -C "$w/a" apply -R --check "${incl[@]}" "$pf" 2>/dev/null; then
 			skipped+=("$p (already in the target)")
 		else
-			# ALT_PATCHES="NNNN=FILE": dkms/patches/FILE is NNNN for targets whose files changed around it.
+			# ALT_PATCHES="NNNN=FILE|FILE": try exact-context rebases in order.
 			local alt; alt=$(echo " $ALT_PATCHES " | grep -oE " $p=[^ ]+ " | cut -d= -f2- | tr -d ' ') || true
-			if [ -n "$alt" ] && GIT_CEILING_DIRECTORIES=$w git -C "$w/a" apply --check "${incl[@]}" "$DKMS/patches/$alt" 2>/dev/null; then
-				GIT_CEILING_DIRECTORIES=$w git -C "$w/a" apply "${incl[@]}" "$DKMS/patches/$alt"
-				applied+=("$p (as dkms/patches/$alt)"); continue
-			fi
+			local alternatives=() rebased=0
+			IFS='|' read -ra alternatives <<<"$alt"
+			for alt in "${alternatives[@]}"; do
+				if GIT_CEILING_DIRECTORIES=$w git -C "$w/a" apply --check "${incl[@]}" "$DKMS/patches/$alt" 2>/dev/null; then
+					GIT_CEILING_DIRECTORIES=$w git -C "$w/a" apply "${incl[@]}" "$DKMS/patches/$alt"
+					applied+=("$p (as dkms/patches/$alt)"); rebased=1; break
+				fi
+			done
+			[ "$rebased" = 0 ] || continue
 			GIT_CEILING_DIRECTORIES=$w git -C "$w/a" apply --check "${incl[@]}" "$pf" || true
 			die "$T_TAG $NAME: kernel/patches/$(basename "$pf") does not apply to the target's files"
 		fi
 	done
-	[ ${#applied[@]} -gt 0 ] || { note "$T_TAG $NAME: every patch is in the target, module not shipped"; return 0; }
+	if [ ${#applied[@]} = 0 ]; then
+		if [ "$STOCK_FALLBACK" = 1 ]; then
+			note "$T_TAG $NAME: shipping the target's unmodified module for the shared package layout"
+		else
+			note "$T_TAG $NAME: every patch is in the target, module not shipped"; return 0
+		fi
+	fi
 	for p in $DKMS_PATCHES; do
 		GIT_CEILING_DIRECTORIES=$w git -C "$w/a" apply "${incl[@]}" "$DKMS/patches/$p" ||
 			die "$T_TAG $NAME: dkms/patches/$p does not apply"

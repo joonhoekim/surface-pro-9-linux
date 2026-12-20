@@ -1,0 +1,56 @@
+DKMS only: patch 0024 with the target's resolving-list locking
+
+Later stable kernels copy the peer IRK under RCU and protect the
+resolving-list lookup with hci_dev_lock(). Compare the copied key while
+holding that lock, then remove a stale controller entry after unlocking.
+Keep both lifetime fixes instead of applying the original unlocked code.
+
+diff --git a/net/bluetooth/hci_sync.c b/net/bluetooth/hci_sync.c
+--- a/net/bluetooth/hci_sync.c
++++ b/net/bluetooth/hci_sync.c
+@@ -6,6 +6,7 @@
+  * Copyright 2023 NXP
+  */
+ 
++#include <crypto/utils.h>
+ #include <linux/property.h>
+ 
+ #include <net/bluetooth/bluetooth.h>
+@@ -2688,8 +2689,9 @@
+ {
+ 	struct hci_cp_le_add_to_resolv_list cp;
+ 	struct smp_irk *irk;
++	struct bdaddr_list_with_irk *entry;
+ 	struct hci_conn_params *p;
+-	bool exists;
++	bool exists, changed = false;
+ 
+ 	if (!ll_privacy_capable(hdev))
+ 		return 0;
+@@ -2721,11 +2723,23 @@
+ 
+ 	/* Check if the IK has _not_ been programmed yet. */
+ 	hci_dev_lock(hdev);
+-	exists = hci_bdaddr_list_lookup_with_irk(
++	entry = hci_bdaddr_list_lookup_with_irk(
+ 		&hdev->le_resolv_list, &params->addr, params->addr_type);
++	exists = entry;
++	if (entry)
++		changed = crypto_memneq(entry->peer_irk, cp.peer_irk, 16);
+ 	hci_dev_unlock(hdev);
+-	if (exists)
+-		return 0;
++	if (exists) {
++		int err;
++
++		if (!changed)
++			return 0;
++
++		err = hci_le_del_resolve_list_sync(hdev, &params->addr,
++						 params->addr_type);
++		if (err)
++			return err;
++	}
+ 
+ 	cp.bdaddr_type = params->addr_type;
+ 	bacpy(&cp.bdaddr, &params->addr);

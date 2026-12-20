@@ -1,4 +1,4 @@
-<!-- source-blob: 798784d4f11f -->
+<!-- source-blob: 7273723c9d56 -->
 # dkms/
 
 이 저장소의 커널 패치를 linux-surface 패키지 커널 위의 DKMS 모듈로 만든 것이다. Debian/Ubuntu와 Arch용이다.
@@ -14,7 +14,7 @@
 없으면(또는 패키지가 다루지 않는 커널 릴리스에서는) 기본 linux-surface 모듈이 쓰인다.
 
 **상태: linux-surface의 7.3.4 릴리스에 대해 Secure Boot를 끈 Ubuntu 26.04, Debian 13, Arch, Ubuntu 24.04에서 기기에
-올렸다. 그 밖에는 컨테이너에서만 시험했다.** linux-surface의 실제 커널과 헤더 패키지를 대상으로 컨테이너에서
+올렸다. 다른 나열된 릴리스는 기기에서 시험하지 않았다. 아래 검증 범위를 본다.** linux-surface의 실제 커널과 헤더 패키지를 대상으로 컨테이너에서
 빌드하고 설치했다. Ubuntu 26.04와 linux-surface의 7.3.4-2-surface를 쓰는 Surface Pro 9에서 모듈 12개가 모두
 `updates/dkms`에서 올라왔고, 그 모듈이 다루는 하드웨어는 확인했을 때 동작했다(아래 "확인한 것과 확인하지 않은 것").
 `targets.tsv`에 없는 linux-surface 커널 릴리스는 이 모듈을 하나도 받지 못한다. 그때 잃는 것과 커널을 고정하는
@@ -32,8 +32,8 @@ NixOS 경로는 이것을 쓰지 않는다. 모든 패치를 넣어 커널 전�
 | `ov13858` | 0022, 0026 | `ov13858.c` | `0013-cameras` |
 | `dw9719` | 0021 | `dw9719.c` | `0013-cameras`(Surface Go 2의 probe 수정) |
 | `intel_skl_int3472_discrete` | 0015 | `discrete.c`, `discrete_quirks.c`, `clk_and_regulator.c`, `led.c` | `0013-cameras`(`discrete.c`) |
-| `ucsi_surface_hid`(새 모듈) | 0008, 0019, [`patches/ucsi-surface-hid-generic.patch`](patches/README.ko.md) | private `ucsi.h` | 없음 |
-| `surface_charger` | 0009, 0010 | `surface_charger.c` | 없음 |
+| `ucsi_surface_hid`(새 모듈) | 0008, 0019, [`patches/ucsi-surface-hid-generic.patch`](patches/README.ko.md) | private `ucsi.h`; 기본 드라이버가 있으면 그것도 | 7.3.9-2의 `0007-surface-sam` |
+| `surface_charger` | 0009, 0010 | `surface_charger.c` | 7.3.5부터 `0007-surface-sam` |
 | `surface_aggregator_registry` | 0012 | `surface_aggregator_registry.c` | `0007-surface-sam`(Surface Laptop 7, Surface Pro 12 항목) |
 | `surface_platform_profile` | 0013 | `surface_platform_profile.c` | `0007-surface-sam`(팬 전원 상태; [kernel/README.md](../kernel/README.ko.md)의 고정 시점 뒤에 linux-surface가 더한 `pm_prepare` 반환값 수정) |
 | `hid-surface` | 0016, 0017 | `hid-surface.c`(linux-surface에서), private `hid-ids.h` | `0015-hid-surface`(드라이버 자체) |
@@ -70,9 +70,11 @@ NixOS 경로는 이것을 쓰지 않는다. 모든 패치를 넣어 커널 전�
    (fuzz 없음). 대상에 이미 있는 패치는 건너뛴다. 대상 시리즈에서 업스트림으로 선언된 것(`UPSTREAM=0001=7.4`,
    역적용으로 확인), 역적용으로 찾은 것, 또는 대상에 자기 판이 있는 것(`SUPERSEDED=0010=adapter_rating_mw`:
    7.3.5부터의 linux-surface 릴리스는 어댑터 정격을 스스로 `dptf/adapter_rating_mw`로 읽는다)이다.
-   적용할 것이 남지 않은 모듈은 배포하지 않는다. 적용도 역적용도 되지 않는 패치는 DKMS 전용 rebase
-   (`ALT_PATCHES=0012=0012-registry-sp9-dptf.patch`, [`patches/`](patches/README.ko.md)에 있음)로 시도하고, 그것도
-   안 되면 생성기가 멈춘다.
+   적용할 것이 남지 않은 모듈은 보통 배포하지 않는다. `surface_charger`는 `STOCK_FALLBACK=1`을 명시한다.
+   두 수정이 모두 업스트림에 있으면 해당 대상의 수정하지 않은 소스를 넣어, 모듈이 필요한 이전 대상도 같은 패키지로
+   지원한다. 이 경로도 소스 검토 관문을 통과해야 한다. 적용도 역적용도 되지 않는 패치는 DKMS 전용 rebase들
+   (`ALT_PATCHES=NNNN=FILE|FILE`, [`patches/`](patches/README.ko.md))을 정확한 문맥으로 차례로 시도하고,
+   그래도 안 되면 생성기가 멈춘다.
 3. **검토 관문.** [`lock.tsv`](lock.tsv)는 메인 패키지가 대체하는 모든 파일의 검토한 sha256을 담는다. 대상이 그중
    하나의 다른 판을 내놓으면(stable이나 linux-surface의 변경), 생성기는 멈추고 검토한 판과의 diff를 출력한다.
    읽은 뒤 `dkms/gen.sh lock TAG`로 기록한다. 모듈의 파일을 건드리는 linux-surface 패치 집합이 그 모듈의
@@ -230,8 +232,9 @@ mok_certificate=/etc/dkms/keys/MOK.der      # DER certificate of the same key
 고정 대상의 패키지만 담긴다. Packages 워크플로가 다른 패키지와 같은 apt와 pacman 저장소에 게시한다.
 
 로컬의 `ci/run.sh KIND OUTDIR`는 고정 대상 검증이 기본이다. 추적하려면 `NO_NEW=0`을 명시한다.
-[`ci/test-run.sh`](ci/test-run.sh)는 네트워크·컨테이너·커널 빌드 없이 모드 선택, 후보별 격리, 실패 전파를 시험한다.
-CI에서 실제 검사에 앞서 실행한다.
+[`ci/test-run.sh`](ci/test-run.sh)는 모드 선택, 후보별 격리, 실패 전파를 시험한다.
+[`ci/test-gen.sh`](ci/test-gen.sh)는 정확한 문맥의 rebase와 기본 소스 보존을 시험하고, 검토하지 않은 소스가
+거부되는지도 확인한다. 둘 다 CI의 실제 검사에 앞서 오프라인으로 실행한다.
 
 새 커널 시리즈(7.4)는 패치가 적용되는 한 더 필요한 것이 없다. 거기서 0001–0006은 건너뛰고(업스트림), `ipu-bridge`는
 0011만 담고 함께 넣는 헤더 없이 배포된다.
@@ -243,6 +246,13 @@ CI에서 실제 검사에 앞서 실행한다.
 `targets.tsv`의 이후 릴리스(7.3.5와 7.3.6)는 CI에서만 만들고 컨테이너에서 시험했다. 이 릴리스들은 어댑터 정격을
 스스로 읽고(`dptf/adapter_rating_mw`, `has_dptf` 속성이 있는 기기에서) Surface Pro 9에 자기 registry 그룹을 준다.
 거기서 패키지는 패치 0010을 배포하지 않고, 도우미는 `input_power_limit` 대신 그 파일을 읽는다.
+
+7.3.9 대상 여섯 개(Debian과 Arch, 리비전 1–3)는 소스를 검토하고 로컬에서 생성했다.
+빌드·설치 검사는 호스트가 아니라 DKMS 워크플로에서 실행한다. 리비전 1의 주 패키지 파일은 7.3.6과 같다.
+리비전 2–3에서는 OV13858 lane·link 설정과 회전 quirk, 다른 모델의 registry 노드와 SP9 그룹 이름,
+OV7251 GPIO 매핑, 충전기 probe와 sysfs 처리가 바뀐다. 리비전 2에는 원래 UCSI 드라이버도 변경 없이 들어 있고,
+리비전 3에서는 다시 빠진다. rebase는 이 변경을 보존하고, 드라이버가 있으면 다시 더하지 않는다.
+후기 안정 커널의 Bluetooth RCU 키 복사와 잠긴 resolving-list 조회도 보존한다.
 
 Ubuntu 26.04, linux-surface의 `7.3.4-2-surface`, Secure Boot 끔인 Surface Pro 9에서 확인했다(한 회차,
 [docs/test-results.md](../docs/test-results.ko.md#ubuntu-2604-패키지-경로)): `sp9-dkms`와 `sp9-dkms-bluetooth`가

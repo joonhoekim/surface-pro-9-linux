@@ -116,6 +116,12 @@ precedence = "override"
 SPDX-FileCopyrightText = "2026 Joonhoe Kim <26rote@gmail.com>"
 SPDX-License-Identifier = "GPL-2.0-only"
 
+[[annotations]]
+path = "dkms/patches/0004-ipu-bridge-two-lane-rear.patch"
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 Fernando Rimoli <fernandorimoli11@gmail.com>", "2026 Joonhoe Kim <26rote@gmail.com>"]
+SPDX-License-Identifier = "GPL-2.0-only"
+
 # iptsd patches. They are changes to iptsd (https://github.com/linux-surface/iptsd) and carry its
 # licence: every file they touch is GPL-2.0-or-later there.
 [[annotations]]

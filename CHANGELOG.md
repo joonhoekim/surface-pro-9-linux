@@ -8,6 +8,20 @@ a release fixes is the set of patches on them.
 
 ## [Unreleased]
 
+### Added
+
+- Reviewed DKMS inputs for linux-surface 7.3.9, Debian and Arch revisions 1–3. Hardware behaviour on
+  these kernels has not been tested.
+
+### Fixed
+
+- Release DKMS checks use only pinned, reviewed targets; daily and explicit manual runs still track new
+  upstream kernels and fail on unreviewed changes. A rejected candidate no longer suppresses other
+  candidates' tests. Tag releases no longer start a duplicate standalone DKMS run.
+- DKMS rebases preserve the newer kernels' camera configuration, registry groups and Bluetooth locking.
+  Where both charger fixes are upstream, carry that target's unmodified source so a shared package
+  still supports older kernels. Source review, exact release matching and build/install checks remain.
+
 ## [0.2.1] - 2026-12-20
 
 ### Fixed

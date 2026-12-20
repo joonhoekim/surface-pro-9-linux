@@ -64,7 +64,9 @@ jobs:
           fetch-depth: 0 # git describe for the package version
 
       - name: Test CI orchestration
-        run: dkms/ci/test-run.sh
+        run: |
+          dkms/ci/test-run.sh
+          dkms/ci/test-gen.sh
 
       - name: Generate, build and test
         env:

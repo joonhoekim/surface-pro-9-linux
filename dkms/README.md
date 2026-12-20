@@ -14,7 +14,7 @@ the kernel: without the packages (or for a kernel release they do not cover) the
 modules are used.
 
 **Status: loaded on the device under Ubuntu 26.04, Debian 13, Arch and Ubuntu 24.04 with Secure Boot off, for
-linux-surface's 7.3.4 releases; otherwise container-tested only.** Built and installed in containers against
+linux-surface's 7.3.4 releases. Other listed releases have not been tested on hardware; see the verification scope below.** Built and installed in containers against
 linux-surface's real kernel and header packages. On a Surface Pro 9 with Ubuntu 26.04 and linux-surface's
 7.3.4-2-surface all 12 modules loaded from `updates/dkms` and the hardware they drive worked when checked ("What was
 verified, and what was not" below). A linux-surface kernel release that `targets.tsv` does not list gets none of
@@ -32,8 +32,8 @@ The NixOS path does not use this: it builds the whole kernel with all patches ([
 | `ov13858` | 0022, 0026 | `ov13858.c` | `0013-cameras` |
 | `dw9719` | 0021 | `dw9719.c` | `0013-cameras` (probe fix for the Surface Go 2) |
 | `intel_skl_int3472_discrete` | 0015 | `discrete.c`, `discrete_quirks.c`, `clk_and_regulator.c`, `led.c` | `0013-cameras` (`discrete.c`) |
-| `ucsi_surface_hid` (new) | 0008, 0019, [`patches/ucsi-surface-hid-generic.patch`](patches/README.md) | private `ucsi.h` | none |
-| `surface_charger` | 0009, 0010 | `surface_charger.c` | none |
+| `ucsi_surface_hid` (new) | 0008, 0019, [`patches/ucsi-surface-hid-generic.patch`](patches/README.md) | private `ucsi.h`; the base driver where present | `0007-surface-sam` in 7.3.9-2 |
+| `surface_charger` | 0009, 0010 | `surface_charger.c` | `0007-surface-sam` from 7.3.5 |
 | `surface_aggregator_registry` | 0012 | `surface_aggregator_registry.c` | `0007-surface-sam` (Surface Laptop 7, Surface Pro 12 entries) |
 | `surface_platform_profile` | 0013 | `surface_platform_profile.c` | `0007-surface-sam` (fan power state; the `pm_prepare` return value fix that linux-surface added after the pin in [kernel/README.md](../kernel/README.md)) |
 | `hid-surface` | 0016, 0017 | `hid-surface.c` (from linux-surface), private `hid-ids.h` | `0015-hid-surface` (the driver itself) |
@@ -73,9 +73,12 @@ The per-module definitions are in [`modules/`](modules/). Not shipped, and why:
    it: declared upstream for the target's series (`UPSTREAM=0001=7.4`, confirmed by reverse-applying) or
    found by reverse-applying, or when the target has its own version of it (`SUPERSEDED=0010=adapter_rating_mw`:
    linux-surface releases from 7.3.5 on read the adapter rating themselves, as `dptf/adapter_rating_mw`).
-   A module with nothing left to apply is not shipped. A patch that neither applies nor reverse-applies is
-   tried as its DKMS-only rebase (`ALT_PATCHES=0012=0012-registry-sp9-dptf.patch`, in
-   [`patches/`](patches/README.md)) and otherwise stops the generator.
+   A module with nothing left to apply is normally not shipped. `surface_charger` explicitly sets
+   `STOCK_FALLBACK=1`: where both fixes are upstream, ship that target's unmodified source so one
+   package can also cover older targets requiring the module. It still passes the source review gate.
+   A patch that neither applies nor reverse-applies is tried as its DKMS-only rebases
+   (`ALT_PATCHES=NNNN=FILE|FILE`, in [`patches/`](patches/README.md)), in order with exact context,
+   and otherwise stops the generator.
 3. **Review gate.** [`lock.tsv`](lock.tsv) holds the sha256 of every file the main package replaces, as
    reviewed. When a target ships a different version of one (a stable or linux-surface change), the
    generator stops and prints the diff against the reviewed version; after reading it,
@@ -243,8 +246,9 @@ and log artifacts distinguish pinned-only runs, discovery failures and no new re
 workflow publishes them to the same apt and pacman repositories as the other packages.
 
 Locally, `ci/run.sh KIND OUTDIR` defaults to pinned validation; set `NO_NEW=0` explicitly for tracking.
-[`ci/test-run.sh`](ci/test-run.sh) tests mode selection, candidate isolation and failure propagation
-without network access, containers or kernel builds, and runs before the real checks in CI.
+[`ci/test-run.sh`](ci/test-run.sh) tests mode selection, candidate isolation and failure propagation;
+[`ci/test-gen.sh`](ci/test-gen.sh) tests exact-context rebases and stock fallback, including rejection
+of unreviewed sources. Both run offline before the real checks in CI.
 
 A new kernel series (7.4) needs nothing more as long as the patches apply: 0001–0006 are skipped there
 (upstream), `ipu-bridge` then ships with 0011 only and without a bundled header.
@@ -256,6 +260,14 @@ Verified on the development machine (NixOS, nothing loaded or installed on it), 
 [kernel/PROVENANCE.md](../kernel/PROVENANCE.md#dkms). The later releases in `targets.tsv` (7.3.5 and 7.3.6) are
 generated and container-tested in CI only. They read the adapter rating themselves (`dptf/adapter_rating_mw`, on devices with the `has_dptf` property) and give the Surface Pro 9 its own registry group: there
 the package does not ship patch 0010, and the helper reads that file instead of `input_power_limit`.
+
+The six 7.3.9 targets (Debian and Arch, revisions 1–3) were source-reviewed and generated locally.
+Their build and install checks run in the DKMS workflow, not on the host. Revision 1 keeps the same
+main-package files as 7.3.6. Revisions 2–3 change the OV13858 lane/link configuration and rotation
+quirks, other models' registry nodes and the SP9 group name, OV7251 GPIO mapping, and charger probe
+and sysfs handling. Revision 2 also carries the original UCSI driver unchanged; revision 3 removes it.
+The rebases preserve these changes, skip re-adding that driver where present, and keep the later
+stable kernel's RCU key copy and locked Bluetooth resolving-list lookup.
 
 Verified on a Surface Pro 9 with Ubuntu 26.04, linux-surface's `7.3.4-2-surface` and Secure Boot off (one run,
 [docs/test-results.md](../docs/test-results.md#ubuntu-2604-packaged-route)): `sp9-dkms` and `sp9-dkms-bluetooth`
