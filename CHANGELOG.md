@@ -8,6 +8,8 @@ a release fixes is the set of patches on them.
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-20
+
 ### Fixed
 
 - `sp9-digitizerd`: expire stale force confirmations so isolated signals cannot accumulate into a press or
@@ -164,6 +166,7 @@ volume, heat under sustained load, standby) and the IR camera does not work.
 - Most local kernel patches are marked unverified in [PROVENANCE.md](kernel/PROVENANCE.md); the IR camera has no
   driver; tests that need a person or a second device are open ([docs/test-results.md](docs/test-results.md)).
 
-[Unreleased]: https://github.com/joonhoekim/surface-pro-9-linux/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/joonhoekim/surface-pro-9-linux/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/joonhoekim/surface-pro-9-linux/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/joonhoekim/surface-pro-9-linux/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/joonhoekim/surface-pro-9-linux/releases/tag/v0.1.0
