@@ -50,7 +50,7 @@ if grep -E 'modpost: .*(undefined|ERROR)|^ERROR' "$B/build.log"; then bad "modpo
 grep -E '^(warning|WARNING)|: warning:' "$B/build.log" | sort -u | sed 's/^/  build: /' || true
 
 modversions=$(grep -c '^CONFIG_MODVERSIONS=y' "$KDIR/.config" || true)
-mapfile -t mods < <(sed -n 's/^BUILT_MODULE_NAME\[[0-9]*\]="\(.*\)"/\1/p' "$B/dkms.conf")
+mapfile -t mods <"$B/modules"
 for m in "${mods[@]}"; do
 	ko=$B/$m/$m.ko
 	[ -f "$ko" ] || { bad "$m: $m.ko not built"; continue; }

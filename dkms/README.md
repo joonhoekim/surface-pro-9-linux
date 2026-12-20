@@ -5,7 +5,7 @@ Debian/Ubuntu and Arch. Two packages:
 
 | Package | dkms module | What it replaces |
 |---|---|---|
-| `sp9-dkms` | `sp9` | eleven modules of the linux-surface kernel (table below) |
+| `sp9-dkms` | `sp9` | up to eleven modules of the linux-surface kernel (table below) |
 | `sp9-dkms-bluetooth` | `sp9-bluetooth` | `bluetooth.ko`, built only from the exact source of the running kernel release |
 
 The modules go to `/lib/modules/<release>/updates/dkms/`, which depmod searches before `kernel/`, so they
@@ -73,9 +73,7 @@ The per-module definitions are in [`modules/`](modules/). Not shipped, and why:
    it: declared upstream for the target's series (`UPSTREAM=0001=7.4`, confirmed by reverse-applying) or
    found by reverse-applying, or when the target has its own version of it (`SUPERSEDED=0010=adapter_rating_mw`:
    linux-surface releases from 7.3.5 on read the adapter rating themselves, as `dptf/adapter_rating_mw`).
-   A module with nothing left to apply is normally not shipped. `surface_charger` explicitly sets
-   `STOCK_FALLBACK=1`: where both fixes are upstream, ship that target's unmodified source so one
-   package can also cover older targets requiring the module. It still passes the source review gate.
+   A module with nothing left to apply is not shipped for that target.
    A patch that neither applies nor reverse-applies is tried as its DKMS-only rebases
    (`ALT_PATCHES=NNNN=FILE|FILE`, in [`patches/`](patches/README.md)), in order with exact context,
    and otherwise stops the generator.
@@ -89,7 +87,11 @@ The per-module definitions are in [`modules/`](modules/). Not shipped, and why:
 4. **Variants.** Each target gets its own source variant (`variants/<hash>/`; identical results share
    one). `dkms.conf` sets `BUILD_EXCLUSIVE_KERNEL` to exactly the kernel releases in `kernels`, all of one
    series, and its `PRE_BUILD` step [`select-variant`](select-variant) copies the variant for the kernel
-   being built. A module built for one release is therefore never the copy of another release, and a
+   being built, including its `modules` list and `Kbuild`. The module arrays in `dkms.conf` select that
+   same list using DKMS's `kernelver`. Targets in one package may need different modules: 7.3.9
+   revisions 2–3 leave `surface_charger` to the kernel because both fixes are upstream, while older
+   targets still build it. No identical stock module is force-installed. A module built for one
+   release is therefore never the copy of another release, and a
    stable fix in a file this package replaces is never hidden. For any other kernel release dkms skips the
    build (exit 77, "BUILD_EXCLUSIVE directive which does not match"; `dkms autoinstall` exits 0, so a
    kernel update does not fail) and the stock modules are used until the package is updated.
@@ -247,8 +249,8 @@ workflow publishes them to the same apt and pacman repositories as the other pac
 
 Locally, `ci/run.sh KIND OUTDIR` defaults to pinned validation; set `NO_NEW=0` explicitly for tracking.
 [`ci/test-run.sh`](ci/test-run.sh) tests mode selection, candidate isolation and failure propagation;
-[`ci/test-gen.sh`](ci/test-gen.sh) tests exact-context rebases and stock fallback, including rejection
-of unreviewed sources. Both run offline before the real checks in CI.
+[`ci/test-gen.sh`](ci/test-gen.sh) tests exact-context rebases, per-kernel module lists and unknown-release
+rejection, including rejection of unreviewed sources. Both run offline before the real checks in CI.
 
 A new kernel series (7.4) needs nothing more as long as the patches apply: 0001–0006 are skipped there
 (upstream), `ipu-bridge` then ships with 0011 only and without a bundled header.
@@ -267,7 +269,8 @@ main-package files as 7.3.6. Revisions 2–3 change the OV13858 lane/link config
 quirks, other models' registry nodes and the SP9 group name, OV7251 GPIO mapping, and charger probe
 and sysfs handling. Revision 2 also carries the original UCSI driver unchanged; revision 3 removes it.
 The rebases preserve these changes, skip re-adding that driver where present, and keep the later
-stable kernel's RCU key copy and locked Bluetooth resolving-list lookup.
+stable kernel's RCU key copy and locked Bluetooth resolving-list lookup. Revisions 2–3 use the
+stock charger module; only targets still needing its patches build a replacement.
 
 Verified on a Surface Pro 9 with Ubuntu 26.04, linux-surface's `7.3.4-2-surface` and Secure Boot off (one run,
 [docs/test-results.md](../docs/test-results.md#ubuntu-2604-packaged-route)): `sp9-dkms` and `sp9-dkms-bluetooth`

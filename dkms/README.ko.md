@@ -1,4 +1,4 @@
-<!-- source-blob: 7273723c9d56 -->
+<!-- source-blob: 3c459e6d1fbb -->
 # dkms/
 
 이 저장소의 커널 패치를 linux-surface 패키지 커널 위의 DKMS 모듈로 만든 것이다. Debian/Ubuntu와 Arch용이다.
@@ -6,7 +6,7 @@
 
 | 패키지 | dkms 모듈 | 대체하는 것 |
 |---|---|---|
-| `sp9-dkms` | `sp9` | linux-surface 커널의 모듈 열한 개(아래 표) |
+| `sp9-dkms` | `sp9` | linux-surface 커널의 모듈 최대 열한 개(아래 표) |
 | `sp9-dkms-bluetooth` | `sp9-bluetooth` | `bluetooth.ko`, 실행 중인 커널 릴리스와 정확히 같은 소스에서만 빌드한다 |
 
 모듈은 `/lib/modules/<release>/updates/dkms/`에 들어간다. depmod은 이곳을 `kernel/`보다 먼저 찾으므로, 커널
@@ -70,9 +70,7 @@ NixOS 경로는 이것을 쓰지 않는다. 모든 패치를 넣어 커널 전�
    (fuzz 없음). 대상에 이미 있는 패치는 건너뛴다. 대상 시리즈에서 업스트림으로 선언된 것(`UPSTREAM=0001=7.4`,
    역적용으로 확인), 역적용으로 찾은 것, 또는 대상에 자기 판이 있는 것(`SUPERSEDED=0010=adapter_rating_mw`:
    7.3.5부터의 linux-surface 릴리스는 어댑터 정격을 스스로 `dptf/adapter_rating_mw`로 읽는다)이다.
-   적용할 것이 남지 않은 모듈은 보통 배포하지 않는다. `surface_charger`는 `STOCK_FALLBACK=1`을 명시한다.
-   두 수정이 모두 업스트림에 있으면 해당 대상의 수정하지 않은 소스를 넣어, 모듈이 필요한 이전 대상도 같은 패키지로
-   지원한다. 이 경로도 소스 검토 관문을 통과해야 한다. 적용도 역적용도 되지 않는 패치는 DKMS 전용 rebase들
+   적용할 것이 남지 않은 모듈은 그 대상용으로 배포하지 않는다. 적용도 역적용도 되지 않는 패치는 DKMS 전용 rebase들
    (`ALT_PATCHES=NNNN=FILE|FILE`, [`patches/`](patches/README.ko.md))을 정확한 문맥으로 차례로 시도하고,
    그래도 안 되면 생성기가 멈춘다.
 3. **검토 관문.** [`lock.tsv`](lock.tsv)는 메인 패키지가 대체하는 모든 파일의 검토한 sha256을 담는다. 대상이 그중
@@ -83,7 +81,10 @@ NixOS 경로는 이것을 쓰지 않는다. 모든 패치를 넣어 커널 전�
    자신의 것이다.
 4. **변형.** 대상마다 자기 소스 변형(`variants/<hash>/`)을 받는다(결과가 같으면 하나를 공유한다). `dkms.conf`는
    `BUILD_EXCLUSIVE_KERNEL`을 `kernels`에 있는 커널 릴리스와 정확히 같게 두며, 모두 한 시리즈에 속한다. 그
-   `PRE_BUILD` 단계 [`select-variant`](select-variant)가 빌드하는 커널의 변형을 복사한다. 그래서 한 릴리스용으로
+   `PRE_BUILD` 단계 [`select-variant`](select-variant)가 `modules` 목록과 `Kbuild`를 포함한 해당 커널의 변형을
+   복사한다. `dkms.conf`의 모듈 배열도 DKMS의 `kernelver`에 따라 같은 목록을 고른다. 같은 패키지 안에서도
+   대상별로 필요한 모듈은 다를 수 있다. 7.3.9 리비전 2–3은 충전기 수정 둘이 업스트림에 있어 커널의
+   `surface_charger`를 쓰고, 이전 대상만 그 모듈을 빌드한다. 같은 기본 모듈을 강제 설치하지 않는다. 그래서 한 릴리스용으로
    빌드한 모듈이 다른 릴리스의 사본인 일은 없고, 이 패키지가 대체하는 파일의 stable 수정이 가려지는 일도 없다. 그 밖의
    커널 릴리스에서는 dkms가 빌드를 건너뛰고(exit 77, "BUILD_EXCLUSIVE directive which does not match";
    `dkms autoinstall`은 0으로 끝나므로 커널 갱신이 실패하지 않는다) 패키지가 갱신될 때까지 기본 모듈이 쓰인다.
@@ -233,8 +234,8 @@ mok_certificate=/etc/dkms/keys/MOK.der      # DER certificate of the same key
 
 로컬의 `ci/run.sh KIND OUTDIR`는 고정 대상 검증이 기본이다. 추적하려면 `NO_NEW=0`을 명시한다.
 [`ci/test-run.sh`](ci/test-run.sh)는 모드 선택, 후보별 격리, 실패 전파를 시험한다.
-[`ci/test-gen.sh`](ci/test-gen.sh)는 정확한 문맥의 rebase와 기본 소스 보존을 시험하고, 검토하지 않은 소스가
-거부되는지도 확인한다. 둘 다 CI의 실제 검사에 앞서 오프라인으로 실행한다.
+[`ci/test-gen.sh`](ci/test-gen.sh)는 정확한 문맥의 rebase, 커널별 모듈 목록, 미지원 커널과 검토하지 않은 소스의
+거부를 시험한다. 둘 다 CI의 실제 검사에 앞서 오프라인으로 실행한다.
 
 새 커널 시리즈(7.4)는 패치가 적용되는 한 더 필요한 것이 없다. 거기서 0001–0006은 건너뛰고(업스트림), `ipu-bridge`는
 0011만 담고 함께 넣는 헤더 없이 배포된다.
@@ -252,7 +253,8 @@ mok_certificate=/etc/dkms/keys/MOK.der      # DER certificate of the same key
 리비전 2–3에서는 OV13858 lane·link 설정과 회전 quirk, 다른 모델의 registry 노드와 SP9 그룹 이름,
 OV7251 GPIO 매핑, 충전기 probe와 sysfs 처리가 바뀐다. 리비전 2에는 원래 UCSI 드라이버도 변경 없이 들어 있고,
 리비전 3에서는 다시 빠진다. rebase는 이 변경을 보존하고, 드라이버가 있으면 다시 더하지 않는다.
-후기 안정 커널의 Bluetooth RCU 키 복사와 잠긴 resolving-list 조회도 보존한다.
+후기 안정 커널의 Bluetooth RCU 키 복사와 잠긴 resolving-list 조회도 보존한다. 리비전 2–3은 기본 충전기
+모듈을 쓰고, 그 패치가 아직 필요한 대상만 대체 모듈을 빌드한다.
 
 Ubuntu 26.04, linux-surface의 `7.3.4-2-surface`, Secure Boot 끔인 Surface Pro 9에서 확인했다(한 회차,
 [docs/test-results.md](../docs/test-results.ko.md#ubuntu-2604-패키지-경로)): `sp9-dkms`와 `sp9-dkms-bluetooth`가

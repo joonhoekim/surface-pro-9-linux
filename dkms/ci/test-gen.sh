@@ -18,10 +18,12 @@ prepare() {
 	local tag=$1 value=$2 dir=$CACHE/src/$1
 	mkdir -p "$dir/linux/drivers/fixture"
 	source_file "$value" >"$dir/linux/drivers/fixture/driver.c"
+	source_file 0 >"$dir/linux/drivers/fixture/support.c"
 	printf '7.3.9 %s %s - v2\n' "$commit" "$sha" >"$dir/stamp"
 	: >"$dir/touch"
 	printf '%s\t%s-surface\t7.3.9\t%s\t%s\t-\n' "$tag" "${tag#debian-}" "$commit" "$sha" >>"$D/targets.tsv"
 	printf 'debian\tdrivers/fixture/driver.c\t%s\t%s\n' "$(sha256sum "$dir/linux/drivers/fixture/driver.c" | cut -d' ' -f1)" "$tag" >>"$D/lock.tsv"
+	printf 'debian\tdrivers/fixture/support.c\t%s\t%s\n' "$(sha256sum "$dir/linux/drivers/fixture/support.c" | cut -d' ' -f1)" "$tag" >>"$D/lock.tsv"
 }
 patch_file() {
 	local from=$1 to=$2 dest=$3
@@ -61,14 +63,47 @@ source_file 3 >"$CACHE/src/debian-7.3.9-2/linux/drivers/fixture/driver.c"
 echo 'ok alternate patch does not bypass source review'
 check 1 debian-7.3.9-1 debian-7.3.9-3
 grep -q 'no module left to ship' "$T/log"
-echo 'ok fully upstream module is omitted by default'
-echo 'STOCK_FALLBACK=1' >>"$D/modules/fixture.conf"
+echo 'ok all-upstream target is rejected when no modules remain'
+cat >"$D/modules/support.conf" <<'CONF'
+NAME=support
+DIR=drivers/fixture
+FILES="drivers/fixture/support.c"
+PATCHES="0002"
+KBUILD='obj-m := support.o'
+LS_PATCHES=""
+CONF
+sed 's|drivers/fixture/driver.c|drivers/fixture/support.c|g' "$T/repo/kernel/patches/0001-fixture.patch" >"$T/repo/kernel/patches/0002-support.patch"
 check 0 debian-7.3.9-1 debian-7.3.9-3
-[ "$(find "$T/out/variants" -mindepth 1 -maxdepth 1 -type d | wc -l)" = 1 ]
-cmp "$CACHE/src/debian-7.3.9-3/linux/drivers/fixture/driver.c" "$T/out/variants/"*/fixture/driver.c
-grep -q 'already in the target' "$T/out/SOURCES"
-echo 'ok explicit stock fallback keeps exact target source and a shared module layout'
-printf '\n/* unreviewed */\n' >>"$CACHE/src/debian-7.3.9-3/linux/drivers/fixture/driver.c"
+for k in 7.3.9-1-surface 7.3.9-3-surface; do
+	v=$(awk -v k="$k" '$1 == k { print $2 }' "$T/out/kernels")
+	(
+		cd "$T/out"
+		./select-variant "$k" >/dev/null
+		cmp modules "variants/$v/modules"
+		kernelver=$k
+		# shellcheck disable=SC1091
+		. ./dkms.conf
+		printf '%s\n' "${BUILT_MODULE_NAME[@]}" >"$T/actual"
+		cmp modules "$T/actual"
+		for m in "${BUILT_MODULE_NAME[@]}"; do grep -qx "obj-m += $m/" Kbuild; done
+		[ "$(grep -c '^obj-m' Kbuild)" = "${#BUILT_MODULE_NAME[@]}" ]
+	)
+done
+[ "$(wc -l <"$T/out/modules")" = 1 ]
+[ "$(cat "$T/out/modules")" = support ]
+if grep -q fixture "$T/out/Kbuild"; then exit 1; fi
+echo 'ok mixed targets select only modules that still need patches in both DKMS and Kbuild'
+(
+	kernelver=7.3.999-surface
+	# shellcheck disable=SC1091
+	. "$T/out/dkms.conf"
+	[ "${#BUILT_MODULE_NAME[@]}" = 2 ]
+	[[ ! $kernelver =~ $BUILD_EXCLUSIVE_KERNEL ]]
+)
+if (cd "$T/out" && ./select-variant 7.3.999-surface) >"$T/log" 2>&1; then exit 1; fi
+grep -q 'no source variant' "$T/log"
+echo 'ok unknown release retains DKMS metadata but cannot select sources'
+printf '\n/* unreviewed */\n' >>"$CACHE/src/debian-7.3.9-3/linux/drivers/fixture/support.c"
 check 1 debian-7.3.9-3
 grep -q 'files changed since review' "$T/log"
-echo 'ok stock fallback still requires reviewed source'
+echo 'ok mixed module sets still require reviewed source'

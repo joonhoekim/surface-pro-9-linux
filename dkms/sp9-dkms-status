@@ -25,7 +25,8 @@ for k in "$@"; do
 			continue
 		fi
 		ver=${d##*/"$name"-}
-		v=$(awk -v k="$k" '!/^#/ && $1 == k { print $2 " (" $3 ")" }' "$d/kernels")
+		v=$(awk -v k="$k" '!/^#/ && $1 == k { print $2 }' "$d/kernels")
+		tag=$(awk -v k="$k" '!/^#/ && $1 == k { print $3 }' "$d/kernels")
 		if [ -z "$v" ]; then
 			if [ "$name" = sp9-bluetooth ]; then
 				echo "  $name $ver: NOT INSTALLED for this kernel: the package carries no bluetooth source of exactly $k, so the stock bluetooth.ko is used (no LE legacy OOB pairing, patch 0023; no resolving list fix, 0024). An update of this package adds the release once it is generated"
@@ -35,8 +36,14 @@ for k in "$@"; do
 			continue
 		fi
 		st=$(dkms status -m "$name" -v "$ver" -k "$k" 2>/dev/null | head -n 1)
-		echo "  $name $ver: variant $v; dkms: ${st:-not built}"
-		for m in $(sed -n 's/^BUILT_MODULE_NAME\[[0-9]*\]="\(.*\)"/\1/p' "$d/dkms.conf"); do
+		echo "  $name $ver: variant $v ($tag); dkms: ${st:-not built}"
+		if [ -f "$d/variants/$v/modules" ]; then
+			mods=$(cat "$d/variants/$v/modules")
+		else
+			# Packages before per-variant module lists have one list for all kernels.
+			mods=$(sed -n 's/^BUILT_MODULE_NAME\[[0-9]*\]="\(.*\)"/\1/p' "$d/dkms.conf")
+		fi
+		for m in $mods; do
 			f=$(modinfo -k "$k" -n "$m" 2>/dev/null || echo "not found")
 			case $f in
 			*/updates/dkms/*) s=ok ;;

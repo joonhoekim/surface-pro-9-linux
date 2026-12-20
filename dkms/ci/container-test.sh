@@ -78,7 +78,8 @@ dkms status
 
 step "where the modules are and what modprobe would load"
 for t in "$@"; do
-	for m in $(sed -n 's/^BUILT_MODULE_NAME\[[0-9]*\]="\(.*\)"/\1/p' "$t/dkms.conf"); do
+	variant=$(awk -v k="$KREL" '!/^#/ && $1 == k { print $2 }' "$t/kernels")
+	while read -r m; do
 		f=$(modinfo -k "$KREL" -n "$m" 2>/dev/null || true)
 		case $f in
 		*/updates/dkms/*) echo "ok: $m -> ${f#"$MODDIR"/}" ;;
@@ -87,7 +88,7 @@ for t in "$@"; do
 		signer=$(modinfo -k "$KREL" -F signer "$m" 2>/dev/null || true)
 		echo "    signer: ${signer:-none}; vermagic: $(modinfo -k "$KREL" -F vermagic "$m")"
 		modprobe -S "$KREL" --dry-run --show-depends "$m" 2>&1 | sed 's/^/    modprobe: /'
-	done
+	done <"$t/variants/$variant/modules"
 done
 for k in /var/lib/dkms/mok.pub /var/lib/shim-signed/mok/MOK.der; do
 	[ -f "$k" ] && echo "dkms signing certificate: $k ($(openssl x509 -inform der -in "$k" -noout -subject 2>/dev/null || echo '?'))"
@@ -102,13 +103,14 @@ for t in "$@"; do
 	ver=$(sed -n 's/^PACKAGE_VERSION="\(.*\)"/\1/p' "$t/dkms.conf")
 	set +e; out=$(dkms build "$name/$ver" -k "$fake" 2>&1); rc=$?; set -e
 	echo "$out" | tail -n 3 | sed 's/^/    /'
-	if [ $rc = 0 ] && ! echo "$out" | grep -qi 'BUILD_EXCLUSIVE\|not supported\|does not match'; then
-		echo "FAIL: $name built for $fake"; fail=1
+	if [ "$rc" != 77 ] || ! echo "$out" | grep -q 'BUILD_EXCLUSIVE'; then
+		echo "FAIL: $name did not skip $fake through BUILD_EXCLUSIVE (exit $rc)"; fail=1
 	else
 		echo "ok: $name not built for $fake (exit $rc)"
 	fi
 done
 set +e; dkms autoinstall -k "$fake" >/tmp/auto.log 2>&1; rc=$?; set -e
+[ "$rc" = 0 ] || { echo "FAIL: dkms autoinstall failed for $fake"; fail=1; }
 echo "dkms autoinstall -k $fake: exit $rc"; tail -n 5 /tmp/auto.log | sed 's/^/    /'
 rm -rf "/lib/modules/$fake"
 
