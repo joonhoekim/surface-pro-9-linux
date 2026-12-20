@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (C) 2026 Joonhoe Kim
-# DKMS: follow linux-surface's kernel releases (read-only), regenerate the sp9-dkms and
-# sp9-dkms-bluetooth sources for every listed release and for new ones, build them against
+# DKMS: validate pinned releases; follow new linux-surface releases on the daily schedule or
+# explicit manual request. Generate the sp9-dkms and sp9-dkms-bluetooth sources, build them against
 # linux-surface's real header packages in Debian/Ubuntu and Arch containers, build the packages
 # (dkms/ci/run.sh). Fails when a patch no longer applies, a file the package replaces changed since
 # review (dkms/lock.tsv), or a module does not build or install. New releases are not added by
@@ -13,6 +13,7 @@ name: DKMS
 
 on:
   push:
+    branches: ['**'] # tagged releases use the Packages workflow, not a duplicate run
     paths:
       - 'dkms/**'
       - 'kernel/patches/**'
@@ -26,7 +27,17 @@ on:
   schedule:
     - cron: '17 5 * * *'
   workflow_dispatch:
+    inputs:
+      discover-new:
+        description: Discover and check new linux-surface releases as well as pinned targets
+        type: boolean
+        default: true
   workflow_call:
+    inputs:
+      discover-new:
+        description: Discover and check new linux-surface releases as well as pinned targets
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -41,6 +52,8 @@ jobs:
     name: ${{ matrix.kind }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    env:
+      NO_NEW: ${{ (github.event_name == 'schedule' || inputs.discover-new == true) && '0' || '1' }}
     strategy:
       fail-fast: false
       matrix:
@@ -49,6 +62,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # git describe for the package version
+
+      - name: Test CI orchestration
+        run: dkms/ci/test-run.sh
 
       - name: Generate, build and test
         env:
@@ -62,7 +78,13 @@ jobs:
         run: |
           {
             echo "### DKMS ${{ matrix.kind }}"
-            if [ -s "$RUNNER_TEMP/out/candidates.tsv" ]; then
+            if [ "$NO_NEW" = 1 ]; then
+              echo "Pinned-target validation only; new releases are checked by the scheduled or manual tracking run."
+            elif [ -e "$RUNNER_TEMP/out/discovery-failed" ]; then
+              echo "New-release discovery failed; see the job log."
+            elif [ ! -e "$RUNNER_TEMP/out/candidates.tsv" ]; then
+              echo "New-release discovery did not complete; see the job log."
+            elif [ -s "$RUNNER_TEMP/out/candidates.tsv" ]; then
               echo "New linux-surface releases (review, then add to dkms/targets.tsv and run \`dkms/gen.sh lock TAG\` if asked):"
               echo '```'; cat "$RUNNER_TEMP/out/candidates.tsv"; echo '```'
             else
@@ -85,3 +107,6 @@ jobs:
             ${{ runner.temp }}/out/log/
             ${{ runner.temp }}/out/candidates.tsv
             ${{ runner.temp }}/out/trees/listed/*/SOURCES
+            ${{ runner.temp }}/out/trees/candidates/*/*/SOURCES
+            ${{ runner.temp }}/out/no-new
+            ${{ runner.temp }}/out/discovery-failed

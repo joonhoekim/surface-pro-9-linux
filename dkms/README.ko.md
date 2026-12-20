@@ -1,4 +1,4 @@
-<!-- source-blob: 400707f7cbb9 -->
+<!-- source-blob: 798784d4f11f -->
 # dkms/
 
 이 저장소의 커널 패치를 linux-surface 패키지 커널 위의 DKMS 모듈로 만든 것이다. Debian/Ubuntu와 Arch용이다.
@@ -206,25 +206,32 @@ mok_certificate=/etc/dkms/keys/MOK.der      # DER certificate of the same key
 
 ## CI
 
-[`.github/workflows/dkms.yml`](../.github/workflows/dkms.yml)은 `dkms/`나 `kernel/patches/`가 바뀔 때, 매일, 그리고
-릴리스 워크플로가 부를 때 `debian`과 `arch`에 대해 [`ci/run.sh`](ci/run.sh)를 실행한다.
+[`.github/workflows/dkms.yml`](../.github/workflows/dkms.yml)은 `debian`과 `arch`에 대해
+[`ci/run.sh`](ci/run.sh)를 두 모드로 실행한다.
 
-- [`ci/new-targets.sh`](ci/new-targets.sh)는 linux-surface의 GitHub 릴리스를 읽고(읽기만 한다), 나열된 것보다
-  새로운 릴리스마다 모든 고정값을 찾아 넣은 `targets.tsv` 줄을 출력한다.
-- 나열된 대상으로 트리를 만들고, 따로 새 대상을 더해서도 만든다.
-- 나열된 대상으로 패키지를 빌드한다(Debian은 `ubuntu:24.04`에서, Arch는 `archlinux`에서).
-- 대상마다 그 릴리스의 linux-surface 실제 헤더와 커널 패키지를 받고, 새 `ubuntu:24.04`, `ubuntu:26.04`, `debian:13`,
-  `archlinux` 컨테이너에서 [`ci/container-test.sh`](ci/container-test.sh)를 실행한다: out-of-tree 빌드
-  ([`check-build.sh`](check-build.sh): modpost 오류 없음, vermagic이 기본 모듈과 같음, export한 CRC가 커널의
-  `Module.symvers`와 같음), 패키지 설치, `modinfo`와 `modprobe --dry-run`이 `updates/dkms`를 가리키는지, dkms 서명,
-  같은 시리즈의 알 수 없는 릴리스를 건너뛰는지.
+- **고정 대상 검증**(push, pull request, 태그 릴리스): `targets.tsv`의 검토된 입력만 생성하고 시험한다.
+  Packages 워크플로가 이 모드를 명시적으로 선택하고, 통과해야 게시한다. 새 업스트림 릴리스가 태그 빌드의 입력을
+  바꾸지 않는다. 태그 push는 별도의 중복 DKMS 실행을 시작하지 않는다.
+- **업스트림 추적**(매일, 또는 수동 실행에서 `discover-new`를 켰을 때):
+  [`ci/new-targets.sh`](ci/new-targets.sh)도 실행한다. linux-surface의 GitHub 릴리스를 읽고 모든 입력이 고정된
+  후보 줄을 출력한다. 후보는 각각 따로 생성한다. 검토에서 막힌 후보의 컨테이너 시험만 건너뛰고, 고정 대상과 다른
+  후보의 시험은 계속한다. 탐색·생성·빌드·설치 중 하나라도 실패하면 추적 작업은 여전히 실패한다.
 
-패치가 더 이상 적용되지 않거나, 대체하는 파일이 검토 뒤에 바뀌었거나, 모듈이 빌드되거나 설치되지 않으면 실패한다.
-`targets.tsv`는 절대 고치지 않는다. 작업 요약이 새 줄을 나열한다. 생성기가 출력한 diff를 검토하고, 그 줄을 더하고,
-요청이 있으면 `dkms/gen.sh lock TAG`를 실행하고, 커밋한다. 패키지는 artifact `pkg-deb-all-sp9-dkms`와
-`pkg-arch-sp9-dkms`이고, Packages 워크플로가 이 이름으로 게시한다. 거기서 이 워크플로는 publish 작업의 `needs`에
-나열된 작업(`dkms: uses: ./.github/workflows/dkms.yml`)이고, 패키지는 다른 패키지와 같은 apt와 pacman 저장소에
-들어간다.
+두 모드 모두 나열된 대상으로 패키지를 빌드한다(Debian은 `ubuntu:24.04`, Arch는 `archlinux`에서).
+생성한 대상마다 linux-surface의 실제 헤더와 커널 패키지를 받고, 새 `ubuntu:24.04`, `ubuntu:26.04`, `debian:13`,
+`archlinux` 컨테이너에서 [`ci/container-test.sh`](ci/container-test.sh)를 실행한다: out-of-tree 빌드
+([`check-build.sh`](check-build.sh): modpost 오류 없음, vermagic이 기본 모듈과 같음, export한 CRC가 커널의
+`Module.symvers`와 같음), 설치, `modinfo`와 `modprobe --dry-run`이 `updates/dkms`를 가리키는지, dkms 서명,
+같은 시리즈의 알 수 없는 릴리스를 건너뛰는지. 후보는 배포 패키지가 아니라 각자 생성한 트리로 시험한다.
+
+어느 모드도 `targets.tsv`를 고치거나 검토 관문을 우회하지 않는다. 새 릴리스는 바뀐 파일을 전부 검토하고, 후보 줄을
+더하고, 요청이 있으면 `dkms/gen.sh lock TAG`를 실행하고, 시험한 뒤 커밋한다. 작업 요약과 로그 artifact는 고정 대상만
+검증한 경우, 탐색 실패, 새 릴리스가 없는 경우를 구별한다. `pkg-deb-all-sp9-dkms`와 `pkg-arch-sp9-dkms` artifact에는
+고정 대상의 패키지만 담긴다. Packages 워크플로가 다른 패키지와 같은 apt와 pacman 저장소에 게시한다.
+
+로컬의 `ci/run.sh KIND OUTDIR`는 고정 대상 검증이 기본이다. 추적하려면 `NO_NEW=0`을 명시한다.
+[`ci/test-run.sh`](ci/test-run.sh)는 네트워크·컨테이너·커널 빌드 없이 모드 선택, 후보별 격리, 실패 전파를 시험한다.
+CI에서 실제 검사에 앞서 실행한다.
 
 새 커널 시리즈(7.4)는 패치가 적용되는 한 더 필요한 것이 없다. 거기서 0001–0006은 건너뛰고(업스트림), `ipu-bridge`는
 0011만 담고 함께 넣는 헤더 없이 배포된다.

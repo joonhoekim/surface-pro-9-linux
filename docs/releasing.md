@@ -47,6 +47,9 @@ The tag also publishes the packages ([packaging/README.md](../packaging/README.m
 2. It builds the source tarball (the tree plus the vendored Rust crates), the Debian and Ubuntu packages of every
    release in [`packaging/targets.tsv`](../packaging/targets.tsv), the Arch packages and `sp9-libcamera`, runs
    lintian, namcap and the install tests, and stops at the first failure: nothing is published then.
+   The DKMS job validates the reviewed kernels in `dkms/targets.tsv` (`discover-new: false`); new
+   upstream kernels are tracked by the separate daily or manual DKMS run, not discovered during a
+   release build. A pinned DKMS failure still blocks publication.
 3. It signs the apt and pacman repositories with the subkey in the secret `SP9_REPO_SIGNING_KEY` and creates the
    GitHub release, with the CHANGELOG section as its text (that is step 7 above), the packages, the source tarball,
    the filled-in PKGBUILD, `SHA256SUMS` with its signature and `pages-packages.tar.gz`. If the release already exists,

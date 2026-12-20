@@ -216,25 +216,35 @@ once that certificate is enrolled.
 ## CI
 
 [`.github/workflows/dkms.yml`](../.github/workflows/dkms.yml) runs [`ci/run.sh`](ci/run.sh) for `debian`
-and `arch`, on changes to `dkms/` or `kernel/patches/`, daily, and when a release workflow calls it:
+and `arch` in two modes:
 
-- [`ci/new-targets.sh`](ci/new-targets.sh) reads linux-surface's GitHub releases (read-only) and prints a
-  `targets.tsv` line, with every pin looked up, for each release newer than the listed ones;
-- the trees are generated for the listed targets and, separately, with the new ones;
-- the packages are built from the listed targets (Debian in `ubuntu:24.04`, Arch in `archlinux`);
-- for every target, linux-surface's real header and kernel packages of that release are downloaded and
-  [`ci/container-test.sh`](ci/container-test.sh) runs in fresh `ubuntu:24.04`, `ubuntu:26.04`, `debian:13`
-  and `archlinux` containers: out-of-tree build ([`check-build.sh`](check-build.sh): no modpost errors,
-  vermagic equal to the stock modules', exported CRCs equal to the kernel's `Module.symvers`), install of
-  the packages, `modinfo` and `modprobe --dry-run` resolve to `updates/dkms`, the dkms signature, and that
-  an unknown release of the same series is skipped.
+- **Pinned validation** (pushes, pull requests and tagged releases): generate and test only the reviewed
+  inputs in `targets.tsv`. The Packages workflow explicitly selects this mode and requires it to pass
+  before publishing. A new upstream release cannot change the inputs of a tagged build. Tag pushes do
+  not also start a duplicate standalone DKMS run.
+- **Upstream tracking** (daily schedule, or manual dispatch with `discover-new` enabled): additionally
+  run [`ci/new-targets.sh`](ci/new-targets.sh), which reads linux-surface's GitHub releases and prints
+  fully pinned candidate lines. Generate each candidate independently; a review rejection skips only
+  that candidate's container tests, not the pinned tests or other candidates. Any discovery,
+  generation, build or install failure still fails the tracking job.
 
-It fails when a patch no longer applies, a replaced file changed since review, or a module does not build
-or install. It never edits `targets.tsv`: the job summary lists the new lines; review the diff the
-generator printed, add them, run `dkms/gen.sh lock TAG` if asked, and commit. The packages are the
-artifacts `pkg-deb-all-sp9-dkms` and `pkg-arch-sp9-dkms`, the names the Packages workflow publishes from:
-there the workflow is a job (`dkms: uses: ./.github/workflows/dkms.yml`) listed in the publish job's
-`needs`, and the packages go to the same apt and pacman repositories as the others.
+Both modes build the packages from the listed targets (Debian in `ubuntu:24.04`, Arch in `archlinux`).
+For every generated target they download linux-surface's real header and kernel packages and run
+[`ci/container-test.sh`](ci/container-test.sh) in fresh `ubuntu:24.04`, `ubuntu:26.04`, `debian:13` and
+`archlinux` containers: out-of-tree build ([`check-build.sh`](check-build.sh): no modpost errors,
+vermagic equal to the stock modules', exported CRCs equal to the kernel's `Module.symvers`), install,
+`modinfo` and `modprobe --dry-run` resolution to `updates/dkms`, the dkms signature, and skipping an
+unknown release of the same series. Candidates use their own generated trees, not the published packages.
+
+Neither mode edits `targets.tsv` or bypasses the review gate. For new releases, review all changed
+files, add the candidate lines, run `dkms/gen.sh lock TAG` if asked, test, and commit. The job summary
+and log artifacts distinguish pinned-only runs, discovery failures and no new releases. The artifacts
+`pkg-deb-all-sp9-dkms` and `pkg-arch-sp9-dkms` contain only the pinned-target packages; the Packages
+workflow publishes them to the same apt and pacman repositories as the other packages.
+
+Locally, `ci/run.sh KIND OUTDIR` defaults to pinned validation; set `NO_NEW=0` explicitly for tracking.
+[`ci/test-run.sh`](ci/test-run.sh) tests mode selection, candidate isolation and failure propagation
+without network access, containers or kernel builds, and runs before the real checks in CI.
 
 A new kernel series (7.4) needs nothing more as long as the patches apply: 0001–0006 are skipped there
 (upstream), `ipu-bridge` then ships with 0011 only and without a bundled header.

@@ -1,4 +1,4 @@
-<!-- source-blob: 8a2f20408bbd -->
+<!-- source-blob: ef1be6b33bb8 -->
 # 릴리스
 
 저장소에는 버전이 하나 있고(`X.Y.Z`, [Semantic Versioning](https://semver.org/spec/v2.0.0.html)), 릴리스는 `main` 위의 태그 `vX.Y.Z`다. 1.0.0 전에는 마이너 버전이 동작이나 옵션을 바꿀 수 있다.
@@ -45,6 +45,8 @@
    `<releases><release version="X.Y.Z" date="YYYY-MM-DD"/>`(최신이 먼저). 날짜가 없는 릴리스는 AppStream 검증에 실패하고, 그에 따라 lintian과 설치 시험도 실패한다.)
 2. 소스 tarball(트리와 vendored Rust 크레이트), [`packaging/targets.tsv`](../packaging/targets.tsv)의 모든 릴리스에 대한 Debian·Ubuntu 패키지,
    Arch 패키지와 `sp9-libcamera`를 빌드하고, lintian, namcap, 설치 시험을 실행하며, 첫 실패에서 멈춘다: 그때는 아무것도 게시되지 않는다.
+   DKMS 작업은 `dkms/targets.tsv`의 검토된 커널을 검증한다(`discover-new: false`). 새 업스트림 커널은
+   릴리스 빌드 중 탐색하지 않고, 별도의 일일·수동 DKMS 실행에서 추적한다. 고정 대상의 DKMS 실패는 여전히 게시를 막는다.
 3. 비밀 값 `SP9_REPO_SIGNING_KEY`의 서브키로 apt·pacman 저장소에 서명하고 GitHub 릴리스를 만든다. 본문은 CHANGELOG 절이며(위의 7단계), 패키지, 소스 tarball,
    채워진 PKGBUILD, `SHA256SUMS`와 그 서명, `pages-packages.tar.gz`를 붙인다. 릴리스가 이미 있으면 파일을 거기에 추가한다.
 4. 성공하면 Website 워크플로가 시작되어 `/packages/` 아래에 저장소를 둔 사이트를 배포한다.
