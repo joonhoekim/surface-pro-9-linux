@@ -277,16 +277,15 @@ impl ContactStage {
         self.stroke_sum = None;
     }
 
-    /// The pen counts as pressed after two windows in a row with the tone in the "closed" row
-    /// and as released after two windows in a row without it. A window without any tone does
-    /// not interrupt a beginning press.
+    /// Two closed tones confirm a press; two open or missing tones release it.
+    /// One missing window may bridge a beginning press.
     fn debounce(&mut self, tone: Option<bool>) {
         if tone == Some(true) {
-            self.force_on += 1;
+            self.force_on = (self.force_on + 1).min(FORCE_DEBOUNCE);
             self.force_off = 0;
         } else {
-            self.force_off += 1;
-            if tone.is_some() {
+            self.force_off = (self.force_off + 1).min(FORCE_DEBOUNCE);
+            if tone.is_some() || self.force_off >= FORCE_DEBOUNCE {
                 self.force_on = 0;
             }
         }
@@ -366,6 +365,30 @@ mod tests {
         // The first press again, interrupted by a window without the tone.
         assert!(!step(&mut s, Some(true), 1.0));
         assert!(!step(&mut s, None, 1.0));
+        assert!(step(&mut s, Some(true), 1.0));
+    }
+
+    #[test]
+    fn missing_tones_expire_a_pending_press() {
+        let mut s = ContactStage::new(&config(false, 0.0));
+        assert!(!step(&mut s, Some(true), 1.0));
+        for _ in 0..254 {
+            assert!(!step(&mut s, None, 1.0));
+        }
+        assert!(!step(&mut s, Some(true), 1.0));
+        assert!(step(&mut s, Some(true), 1.0));
+    }
+
+    #[test]
+    fn missing_tones_cannot_restart_a_released_press() {
+        let mut s = ContactStage::new(&config(false, 0.0));
+        step(&mut s, Some(true), 1.0);
+        assert!(step(&mut s, Some(true), 1.0));
+        assert!(step(&mut s, None, 1.0));
+        for _ in 0..32 {
+            assert!(!step(&mut s, None, 1.0));
+        }
+        assert!(!step(&mut s, Some(true), 1.0));
         assert!(step(&mut s, Some(true), 1.0));
     }
 
