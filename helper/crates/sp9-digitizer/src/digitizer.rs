@@ -210,13 +210,13 @@ mod tests {
         dft_report(&f)
     }
 
-    /// A frame of a hovering pen that moves: its two MPP v2 position windows see the tip at
+    /// A frame of a moving pen: its two MPP v2 position windows see the tip at
     /// different places.
-    fn moving_pen_frame(group: u32, x_first: f64, x_second: f64, y: f64) -> Vec<u8> {
+    fn moving_pen_frame(group: u32, x_first: f64, x_second: f64, y: f64, force: bool) -> Vec<u8> {
         let tone = |on: bool| row(0, [0; 9], if on { 200_000 } else { 10 });
         let tip = |pos: f64, amplitude: f64| bump((pos.round() as i8) - 4, pos, amplitude, 1.0);
-        let fine = |pos: f64| vec![tip(pos, 3000.0), tip(pos, 2000.0), tone(true), tone(false)];
-        let position = |pos: f64| vec![tip(pos, 300.0), tone(false), tone(true)];
+        let fine = |pos: f64| vec![tip(pos, 3000.0), tip(pos, 2000.0), tone(!force), tone(force)];
+        let position = |pos: f64| vec![tip(pos, 300.0), tone(force), tone(!force)];
         let base = group * 15_000;
         let mut f = Vec::new();
         f.extend(dft(group, 1, window::POSITION, base, &position(x_first), &position(y)));
@@ -434,7 +434,7 @@ mod tests {
     fn prediction_moves_a_moving_pen_ahead() {
         use crate::control::{set_params, Param, Value};
 
-        // A hovering pen moving along X by a quarter of an antenna per frame (two samples).
+        // A pen in contact moving along X by a quarter of an antenna per frame (two samples).
         let run = |prediction_ms: f64, switch_at: Option<u32>| {
             let mut config = Config::default();
             config.pen.prediction_ms = prediction_ms;
@@ -446,7 +446,7 @@ mod tests {
                     d.set_config(&config).unwrap();
                 }
                 let x = 20.0 + 0.25 * f64::from(i);
-                d.process(&moving_pen_frame(i + 1, x, x + 0.12, 20.0), f64::from(i) * 0.015, &mut sink).unwrap();
+                d.process(&moving_pen_frame(i + 1, x, x + 0.12, 20.0, true), f64::from(i) * 0.015, &mut sink).unwrap();
             }
             sink.samples.iter().map(|s| s.x * 273.89).collect::<Vec<f64>>()
         };
@@ -466,6 +466,29 @@ mod tests {
         let switched = run(0.0, Some(8));
         assert_eq!(switched[..16], plain[..16]);
         assert_eq!(switched[18..], ahead[18..]);
+    }
+
+    #[test]
+    fn hover_smoothing_does_not_drag_the_first_ink_sample() {
+        let mut config = Config::default();
+        config.pen.tilt.offset_linear = 0.0;
+        config.pen.tilt.offset_quadratic = 0.0;
+        let mut warm = Digitizer::new(&config, &Geometry::SP9);
+        let mut sink = Packets::default();
+        for i in 0..20 {
+            warm.process(&moving_pen_frame(i + 1, 20.0, 20.0, 20.0, false), f64::from(i) * 0.015, &mut sink).unwrap();
+        }
+        sink.samples.clear();
+        let report = moving_pen_frame(21, 35.0, 35.12, 20.0, true);
+        warm.process(&report, 0.3, &mut sink).unwrap();
+        let mut fresh = Digitizer::new(&config, &Geometry::SP9);
+        let mut expected = Packets::default();
+        fresh.process(&report, 0.3, &mut expected).unwrap();
+        assert_eq!(sink.samples.len(), 2);
+        for (a, b) in sink.samples.iter().zip(&expected.samples) {
+            assert!(a.contact && b.contact);
+            assert_eq!((a.x, a.y), (b.x, b.y));
+        }
     }
 
     #[test]

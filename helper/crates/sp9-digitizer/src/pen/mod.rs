@@ -26,6 +26,7 @@
 
 pub mod button;
 pub mod contact;
+pub mod hover;
 pub mod lock;
 pub mod position;
 pub mod predict;
@@ -73,6 +74,7 @@ pub struct Pen {
     contact: contact::ContactStage,
     pressure: pressure::PressureStage,
     lock: lock::LockStage,
+    hover: hover::HoverStage,
     predict: predict::PredictStage,
     button: button::ButtonStage,
 
@@ -97,6 +99,7 @@ impl Pen {
             contact: contact::ContactStage::new(&config.contact),
             pressure: pressure::PressureStage::new(&config.pressure),
             lock: lock::LockStage::new(&config.lock),
+            hover: hover::HoverStage::new(),
             predict: predict::PredictStage::new(config.prediction_ms),
             button: button::ButtonStage::new(&config.button),
             sample: PenSample::default(),
@@ -307,8 +310,15 @@ impl Pen {
         let first_after_window = w.kind == window::POSITION_MPP2_SECOND;
         self.sample.pressure = self.shape_pressure(first_after_window);
 
-        // Last: where the tip will be a moment from now, if that is asked for.
         let (w_mm, h_mm) = (self.position.mapping().width_mm(), self.position.mapping().height_mm());
+        if self.sample.contact {
+            self.hover.reset();
+        } else {
+            let (hx, hy) = self.hover.apply(w.timestamp, self.sample.x * w_mm, self.sample.y * h_mm);
+            self.sample.x = hx / w_mm;
+            self.sample.y = hy / h_mm;
+        }
+        // Ink prediction follows the unfiltered contact positions.
         let context = predict::Context {
             contact: self.sample.contact,
             pressure: self.sample.pressure,
@@ -365,6 +375,7 @@ impl Pen {
         self.pressure.reset();
         self.tilt.reset();
         self.lock.reset();
+        self.hover.reset();
         self.predict.reset();
     }
 }

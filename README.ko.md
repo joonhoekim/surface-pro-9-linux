@@ -1,4 +1,4 @@
-<!-- source-blob: c8ecfc50c545 -->
+<!-- source-blob: 121ebc461c79 -->
 # surface-pro-9-linux
 
 Intel CPU를 쓰는 Microsoft Surface Pro 9(SKU `Surface_Pro_9_2038`, 이 문서들에서는 SP9)를 위한 리눅스:
@@ -58,7 +58,9 @@ Intel CPU를 쓰는 Microsoft Surface Pro 9(SKU `Surface_Pro_9_2038`, 이 문서
 
 [^touch]: 접촉 없이 150 s, 유령 터치 없음; 절전 17회 뒤 ithc 오류 없음.
 
-[^pen-open]: 화면 가장자리와 손바닥은 미확인이다. 지운 뒤 그리기 앱 하나(Rnote)가 데몬이 지우개가 사라졌다고 알렸는데도
+[^pen-open]: 화면 가장자리와 손바닥은 미확인이다. 펜이 호버하는 동안 손가락 터치가 가짜 펜 입력을 만들 수 있다.
+    접촉·호버 수정은 이를 줄이지만 모두 없애지는 않는다([디지타이저 데몬 15장](docs/digitizerd.ko.md#15-호버-잡음과-오래된-힘-확인-횟수)).
+    지운 뒤 그리기 앱 하나(Rnote)가 데몬이 지우개가 사라졌다고 알렸는데도
     지우개 커서를 계속 보일 수 있다; 이는 앱과 데스크톱의 커서 처리 문제다(Xournal++는 호버 커서를 아예 보이지 않는다).
 
 [^pen-daemons]: iptsd와 이 저장소의 iptsd 패치로, 또는 `sp9-digitizerd`로.

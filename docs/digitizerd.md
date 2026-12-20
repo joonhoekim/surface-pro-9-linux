@@ -65,6 +65,7 @@ cleared when the pen leaves.
 | Contact | `pen::contact` | force tone of 0x06, 0x07, 0x08; tip signal | debounce, reference, zero-force contact, stroke level, lockout | Contact or not |
 | Pressure | `pen::pressure` | 0x0B | measurement history, ramp, stroke-start history | Pressure of each sample |
 | Lock | `pen::lock` | — | anchor point | Coordinates of a resting pen |
+| Hover | `pen::hover` | non-contact precise positions | position and velocity filters, anchor | Smoothed hover coordinates; bypassed in contact |
 | Button | `pen::button` | 0x0A (bit), 0x09 (phase) | binary window decision, candidate | Barrel button, eraser |
 | Prediction | `pen::predict` | — | the last two positions | Position moved ahead (off by default, section 13) |
 
@@ -432,7 +433,8 @@ sp9-ctl pen predict 7.5      # ms, 0..30; "off" switches it off; without an argu
 
 The helper keeps the value in `helper.toml` (`input.pen_prediction_ms`) and in the drop-in (`[Stylus] PredictionMs`) and, while the
 daemon runs, passes it on over D-Bus (`Pen.SetParams {PredictionMs}`). Nothing is restarted.
-Only the tip is predicted (MPP v2 position windows, 133 Hz). The eraser's coordinates come once per frame from the weak position tone;
+Only the tip in contact is predicted (MPP v2 position windows, 133 Hz). Hover uses the smoothing of section 15.
+The eraser's coordinates come once per frame from the weak position tone;
 they were not measured and are reported as they are (in a capture replay the eraser output is the same with prediction on).
 The stage always keeps two positions as they were before prediction, so a value changed in the middle of a stroke applies from the next
 sample (unit tests and a pipeline test).
@@ -454,8 +456,8 @@ Method (all of it settled by measurements on captures)[^predict-time]:
 
 Tried and left out: a speed threshold (no effect: a slow pen is predicted by little anyway), damping in proportion to deceleration (less
 deviation, but the roughness grows from 0.166 to 0.202), a cap on the predicted distance (in fast strokes the lag is back in full).
-There is no separate horizon for hovering (the cursor): at the same horizon the remaining error in the air is close to that in contact
-(table below), which gives no reason for another setting.
+Hover is no longer predicted: prediction amplified the raw position noise of a fixed hovering pen (section 15).
+The hover figures below describe the earlier predictor, not the current hover path.
 
 On captures not used for tuning (91 strokes in contact, 11 000 samples), in mm:
 
@@ -529,3 +531,53 @@ Tried in the stalled state (measured):
   likelier cause.
 - Whether the helper's Feature 9 write to the digitizer (pen feedback) coincided with the stall is unknown: the time of each write is not
   logged.
+
+
+## 15. Hover noise and stale force confirmations
+
+### Contact state
+
+With the pen hovering above the glass, repeated taps by the other hand produced spurious pen contact in the live evdev stream
+(observed and measured). The contact debounce kept its press count through windows without a force tone: two isolated signals
+about 1.28 s apart could confirm a press. After release, the stale count could turn contact on again without a new force signal.
+Two open or missing tones now clear the press count, and both counters saturate. One missing window can still bridge a pending press.
+Unit tests cover expiry and the absence of re-entry without fresh confirmation.
+
+In a 39.326 s capture, the first short pen contact was real and later contacts were not (observed). Replaying the part after the
+first 4 s reduced contact samples from **1238 to 3**; the first real contact kept its 16 samples. The remaining three come from raw
+windows whose tip position and force tone both change. This does **not** eliminate every spurious pen input caused by finger taps.
+A coarse-versus-fine position rejection experiment was not included because it also affected existing captures.
+
+Across 17 existing device captures, the contact fix alone leaves 15 whole dumps identical. It removes 7 contact samples in
+reference pen and 42 in slow 1, including contact in missing-tone and explicit open-tone intervals. Reported sample counts,
+proximity, buttons and tools stay the same.
+
+### Fixed hover
+
+A physically fixed pen, not held by hand, showed cursor motion without any finger touch (observed). In a 20 s window the live evdev
+stream had no pen contact, but spanned 1.09 mm in X and 1.81 mm in Y. Raw precise positions were noisy. In replay, disabling
+prediction reduced coordinate standard deviation from 0.110/0.130 mm to 0.083/0.096 mm (X/Y); disabling the tilt offset as well did
+not reduce it further at this position.
+
+Hover now has a separate adaptive low-pass filter: minimum cutoff 4 Hz, velocity cutoff 1 Hz, cutoff increase
+0.5 Hz per mm/s of speed. The existing resting-position lock follows it (radius 0.158 mm, 6 samples). Hover is not extrapolated.
+Contact bypasses and resets this filter, keeping the ink path and its prediction. Duplicate timestamps, gaps over 20 ms and leaving
+range reset the filter. Smoothing adds delay and a dead band for small motions; pointing feel still needs checking on the device.
+
+Replay of the same fixed-hover window:
+
+| Metric | Before | After |
+|---|---:|---:|
+| X/Y standard deviation | 0.110 / 0.130 mm | 0.038 / 0.039 mm |
+| X/Y span | 1.088 / 1.814 mm | 0.447 / 0.439 mm |
+| Median distance between samples | 0.166 mm | 0 mm |
+| 95th percentile distance between samples | 0.482 mm | 0.020 mm |
+
+The running daemon was already in range when recording started; a fresh replay could not enter range from the weak coarse tone.
+For this comparison only, a copy of the capture has its first coarse tip row amplified to seed proximity (amplitudes ×4,
+magnitudes ×16). The original is unchanged. The first 2 s are excluded, and replay with the old settings matches the live evdev
+coordinate distribution. The figures are replay measurements, not a live usability test of the new filter.
+
+Isolating the hover change across the same 17 captures changes only 18098 hover positions: sample times, contact, pressure,
+buttons, tools, proximity, tilt and all contact coordinates are identical. Synthetic tests cover resting noise, deliberate motion,
+gaps, clock wrap, resets, the first ink position after hover and prediction during contact. Raw device captures are not distributed.

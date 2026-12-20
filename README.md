@@ -60,7 +60,9 @@ test IDs: [docs/test-results.md](docs/test-results.md).
 
 [^touch]: 150 s without contact, no ghost touches; no ithc errors after 17 suspend cycles.
 
-[^pen-open]: The screen edges and the palm are unverified. After erasing, one drawing application (Rnote) may
+[^pen-open]: The screen edges and the palm are unverified. Finger taps while the pen hovers can still cause spurious pen input;
+    the contact and hover fixes reduce but do not eliminate it ([digitizer daemon, section 15](docs/digitizerd.md#15-hover-noise-and-stale-force-confirmations)).
+    After erasing, one drawing application (Rnote) may
     keep showing the eraser cursor although the daemon reports the eraser as gone; that is the application's and
     the desktop's cursor handling (Xournal++ shows no hover cursor at all).
 

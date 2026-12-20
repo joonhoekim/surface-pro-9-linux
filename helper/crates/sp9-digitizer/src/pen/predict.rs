@@ -93,7 +93,7 @@ impl PredictStage {
         let [older, last] = self.past;
         self.past = [last, Some(Past { time_us, x, y, pressure: context.pressure })];
 
-        if self.horizon <= 0.0 || context.holding {
+        if self.horizon <= 0.0 || context.holding || !context.contact {
             return (x, y);
         }
         // Two velocities are needed: the latest one and the one before it, to know whether
@@ -176,6 +176,13 @@ mod tests {
         let mut s = PredictStage::new(7.5);
         let out = feed(&mut s, u32::MAX - 20_000, &points, &WRITING);
         assert!((out[8].0 - points[9].0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn hover_is_not_extrapolated() {
+        let mut s = PredictStage::new(15.0);
+        let points = line(12, 0.75);
+        assert_eq!(feed(&mut s, 0, &points, &Context::default()), points);
     }
 
     #[test]
