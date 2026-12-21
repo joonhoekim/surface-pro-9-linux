@@ -17,7 +17,7 @@ on:
   push:
     branches: [main]
     tags: ['v*']
-    paths:
+    paths: &package-paths
       - 'packaging/**'
       - 'helper/**'
       - 'userspace/platform/**'
@@ -26,12 +26,7 @@ on:
       - 'tools/sdc-blob.py'
       - '.github/workflows/packages.yml'
   pull_request:
-    paths:
-      - 'packaging/**'
-      - 'helper/**'
-      - 'userspace/platform/**'
-      - 'userspace/libcamera/**'
-      - '.github/workflows/packages.yml'
+    paths: *package-paths
   workflow_dispatch:
 
 permissions:
@@ -56,6 +51,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # packaging/version.sh counts the commits since the tag
+      - name: Test source versions and GRUB package removal
+        run: |
+          packaging/test-source-tarball.sh
+          packaging/test-cmdline.sh
       - id: v
         run: |
           {
