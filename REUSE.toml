@@ -111,9 +111,18 @@ SPDX-FileCopyrightText = "2026 Joonhoe Kim"
 SPDX-License-Identifier = "MIT"
 
 [[annotations]]
-path = "dkms/patches/*.patch"
+path = [
+  "dkms/patches/0011-*.patch", "dkms/patches/0012-*.patch", "dkms/patches/0024-*.patch",
+  "dkms/patches/ipu-bridge-genksyms.patch", "dkms/patches/ucsi-surface-hid-generic.patch",
+]
 precedence = "override"
 SPDX-FileCopyrightText = "2026 Joonhoe Kim <26rote@gmail.com>"
+SPDX-License-Identifier = "GPL-2.0-only"
+
+[[annotations]]
+path = "dkms/patches/0004-ipu-bridge-mainline.patch"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Fernando Rimoli <fernandorimoli11@gmail.com>"
 SPDX-License-Identifier = "GPL-2.0-only"
 
 [[annotations]]
