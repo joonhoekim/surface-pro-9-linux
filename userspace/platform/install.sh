@@ -104,19 +104,21 @@ run() {
 changed_initramfs=0
 changed_grub=0
 
+# Callers test these functions for changes, which disables errexit inside them.
+# Return 1 only for a no-op and stop the script on a failed write or removal.
 put() { # mode src dst -> 0 if the file was written
 	local d=$DESTDIR$3
 	if [ -f "$d" ] && cmp -s "$here/$2" "$d"; then
 		return 1
 	fi
-	run install -D -m "$1" "$here/$2" "$d"
+	run install -D -m "$1" "$here/$2" "$d" || die "could not install $d"
 	echo "installed $3"
 }
 
 del() { # dst -> 0 if the file was removed
 	local d=$DESTDIR$1
 	[ -e "$d" ] || return 1
-	run rm -f "$d"
+	run rm -f "$d" || die "could not remove $d"
 	echo "removed $1"
 }
 
