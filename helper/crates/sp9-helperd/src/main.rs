@@ -68,6 +68,16 @@ pub struct Shared {
 }
 
 impl Shared {
+    fn begin_shutdown(&self) {
+        self.stop.store(true, Ordering::SeqCst);
+        // The input devices outlive the daemon, but its list of inhibited devices does not.
+        let mut rt = self.rt.lock().unwrap();
+        engine::release_touch(&self.b, &mut rt);
+        for e in rt.take_errors() {
+            eprintln!("sp9-helperd: {e}");
+        }
+    }
+
     pub fn cfg(&self) -> Config {
         self.cfg.lock().unwrap().current.clone()
     }
@@ -294,7 +304,7 @@ async fn run(no_polkit: bool, session: bool, fake: bool) -> zbus::Result<()> {
         for _ in 0..4 {
             if TERMINATE.load(Ordering::SeqCst) {
                 // let the pen thread stop a running waveform and take a contact back
-                shared.stop.store(true, Ordering::SeqCst);
+                shared.begin_shutdown();
                 let end = Instant::now() + Duration::from_secs(2);
                 while !shared.pen_done.load(Ordering::SeqCst) && Instant::now() < end {
                     async_io::Timer::after(Duration::from_millis(20)).await;

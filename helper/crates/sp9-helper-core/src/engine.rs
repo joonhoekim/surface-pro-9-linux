@@ -215,9 +215,19 @@ fn touch(b: &Backends, cfg: &Config, rt: &mut Runtime) {
             }
         }
     } else {
-        for id in std::mem::take(&mut rt.touch_inhibited) {
-            // the device may be gone (iptsd restarted): nothing to undo then
-            let _ = b.input.set_inhibited(&id, false);
+        release_touch(b, rt);
+    }
+}
+
+/// Undo only this instance's writes when the panel wakes or the daemon stops.
+pub fn release_touch(b: &Backends, rt: &mut Runtime) {
+    for id in std::mem::take(&mut rt.touch_inhibited) {
+        if let Err(e) = b.input.set_inhibited(&id, false) {
+            // A restart of iptsd removes the device. Retry other failures on the next step.
+            if e.kind() != std::io::ErrorKind::NotFound {
+                rt.error(format!("touch release {id}: {e}"));
+                rt.touch_inhibited.push(id);
+            }
         }
     }
 }

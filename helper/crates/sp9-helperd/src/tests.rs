@@ -152,6 +152,43 @@ fn performance() {
 }
 
 #[test]
+fn restart_while_the_panel_is_off_releases_only_our_touchscreen() {
+    let tree = FakeTree::new("touch-restart");
+    let display = display::FakeDisplay::default();
+    display.0.lock().unwrap().panel_on = Some(false);
+    let input = input::FakeInput::default();
+    let touchscreen = |id: &str, blocked| input::InputDev { id: id.into(), name: input::TOUCHSCREEN_NAME.into(), inhibited: Some(blocked) };
+    input.0.lock().unwrap().devices = vec![touchscreen("input5", false), touchscreen("input6", true)];
+    let start = || {
+        let mut b = Backends::fake();
+        b.display = Box::new(display.clone());
+        b.input = Box::new(input.clone());
+        Shared::new(b, tree.root.clone(), tree.root.p("/etc/sp9/helper.toml"), true)
+    };
+    let tick = |s: &Shared| engine::tick(&s.b, &s.cfg(), &mut s.rt.lock().unwrap(), 1.0);
+    let check = |blocked| {
+        let state = input.0.lock().unwrap();
+        assert_eq!(state.devices[0].inhibited, Some(blocked));
+        assert_eq!(state.devices[1].inhibited, Some(true), "another program inhibited this device");
+    };
+
+    let first = start();
+    first.update(|c| c.input.touch_off_when_display_off = true).unwrap();
+    tick(&first);
+    check(true);
+    first.begin_shutdown();
+    drop(first);
+    check(false);
+
+    let second = start();
+    tick(&second);
+    check(true);
+    display.0.lock().unwrap().panel_on = Some(true);
+    tick(&second);
+    check(false);
+}
+
+#[test]
 fn failed_save_keeps_the_live_settings_and_retries_the_backup() {
     let r = rig();
     let text = "[fan";
