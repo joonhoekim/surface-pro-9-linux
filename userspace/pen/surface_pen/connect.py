@@ -18,7 +18,7 @@ BTN_TOOL_RUBBER = 0x141
 BTN_TOUCH = 0x14A
 EVENT = struct.Struct("llHHi")
 STYLUS_NAME = "IPTSD Virtual Stylus"
-# How often `run` looks for the stylus evdev while it has none. iptsd runs as a udev-started
+# How often `run` looks for missing stylus evdev and Col07 nodes. iptsd runs as a udev-started
 # template instance, so nothing orders this helper after it, and a restarted iptsd creates a
 # new uinput node under another event number.
 EVDEV_RETRY_S = 5.0
@@ -49,7 +49,8 @@ class Helper:
         self.bz = None
         self.last_attempt = 0.0
         self.busy = False
-        self.node = None
+        self.hidraw_dev = None
+        self.hidraw_missing_logged = False
         self.lsb = args.addr_order == "lsb"
         self.evdev_fd = None
         self.evdev_missing_logged = False
@@ -160,14 +161,46 @@ class Helper:
                 data = dev.read()
             except BlockingIOError:
                 return
+            except OSError as e:
+                data, why = b"", str(e)
+            else:
+                why = "end of file"
+            if not data:
+                loop.remove_reader(dev.fd)
+                self.hidraw_dev = None
+                dev.close()
+                log(f"lost {node.dev} ({why})")
+                return
             s = col07.parse_input(node.descriptor, data)
             if s is not None:
                 if self.args.verbose:
                     log(s.describe(self.args.show_addr, self.lsb))
                 asyncio.ensure_future(self.on_seen("col07", s))
 
-        loop.add_reader(dev.fd, ready)
+        try:
+            loop.add_reader(dev.fd, ready)
+        except OSError:
+            dev.close()
+            raise
+        self.hidraw_dev = dev
         log("watching %r for reports %s" % (node, col07.INPUT_IDS))
+
+    def ensure_hidraw(self, loop):
+        if self.hidraw_dev is not None:
+            return True
+        nodes = col07.find_nodes()
+        reason = "no Col07 hidraw node"
+        if nodes:
+            try:
+                self.watch_hidraw(loop, nodes[0])
+                self.hidraw_missing_logged = False
+                return True
+            except OSError as e:
+                reason = f"cannot watch Col07 {nodes[0].dev}: {e}"
+        if not self.hidraw_missing_logged:
+            log(f"{reason}; looking again every {EVDEV_RETRY_S:g} s")
+            self.hidraw_missing_logged = True
+        return False
 
 
 async def write_host_features(args, node):
@@ -262,14 +295,10 @@ async def cmd_run(args, monitor_only=False):
                 log("pen seen (%s)" % source)
         h.on_seen = noop
     triggers = args.trigger.split(",")
-    if "col07" in triggers:
-        nodes = col07.find_nodes()
-        if nodes:
-            h.watch_hidraw(loop, nodes[0])
-        else:
-            log("no Col07 hidraw node")
     next_trust = time.monotonic() + args.poll
     while True:
+        if "col07" in triggers:
+            h.ensure_hidraw(loop)
         if "evdev" in triggers:
             h.ensure_evdev(loop)
         await asyncio.sleep(EVDEV_RETRY_S)

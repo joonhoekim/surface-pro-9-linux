@@ -337,5 +337,49 @@ class EvdevRetry(unittest.TestCase):
             self.assertTrue(self.helper.ensure_evdev(self.loop))
 
 
+@mock.patch.object(connect, "log")
+class Col07Retry(unittest.IsolatedAsyncioTestCase):
+    async def test_monitor_retries_missing_and_unopenable_nodes(self, log):
+        args = argparse.Namespace(addr_order="lsb", trigger="col07", poll=0)
+        node = mock.Mock(dev="hidraw1")
+        with mock.patch.object(col07, "find_nodes", side_effect=[[], [node], [node]]), \
+                mock.patch.object(hidraw, "Device", side_effect=FileNotFoundError) as device, \
+                mock.patch.object(asyncio, "sleep", side_effect=[None, None, asyncio.CancelledError]), \
+                self.assertRaises(asyncio.CancelledError):
+            await connect.cmd_run(args, monitor_only=True)
+        self.assertEqual(device.call_count, 2)
+        log.assert_called_once()
+
+    async def test_replaced_after_eof_or_error(self, log):
+        for loss in (b"", OSError("device removed")):
+            with self.subTest(loss=loss):
+                helper = connect.Helper(argparse.Namespace(addr_order="lsb", verbose=False))
+                helper.on_seen = mock.AsyncMock()
+                loop = mock.Mock()
+                old, new = mock.Mock(fd=10), mock.Mock(fd=11)
+                old.read.side_effect = [BlockingIOError, loss]
+                new.read.return_value = bytes([110]) + bytes(11)
+                nodes = [[mock.Mock(dev=path, descriptor=hiddesc.parse(COL07))]
+                         for path in ("hidraw1", "hidraw2")]
+                with mock.patch.object(col07, "find_nodes", side_effect=nodes), \
+                        mock.patch.object(hidraw, "Device", side_effect=[old, new]) as device:
+                    helper.ensure_hidraw(loop)
+                    ready = loop.add_reader.call_args.args[1]
+                    ready()  # EAGAIN keeps the reader.
+                    helper.ensure_hidraw(loop)
+                    loop.add_reader.assert_called_once()
+                    loop.remove_reader.assert_not_called()
+                    ready()
+                    loop.remove_reader.assert_called_once_with(old.fd)
+                    old.close.assert_called_once()
+                    helper.ensure_hidraw(loop)
+                    device.assert_called_with("hidraw2")
+                    fd, ready = loop.add_reader.call_args.args
+                    self.assertEqual(fd, new.fd)
+                    ready()
+                    await asyncio.sleep(0)
+                    helper.on_seen.assert_awaited_once_with("col07", mock.ANY)
+
+
 if __name__ == "__main__":
     unittest.main()
