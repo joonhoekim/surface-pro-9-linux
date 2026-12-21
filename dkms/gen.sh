@@ -26,10 +26,10 @@
 # no fuzz), and dkms/patches/ adjustments on top.
 #
 # A patch is skipped when the target already contains it: declared in mainline for the target's
-# series (UPSTREAM=, checked by reverse-applying), or found by reverse-applying, or when the target has
+# series (UPSTREAM=, checked in reverse order on a copy), or found by reverse-applying, or when the target has
 # its own version of it (SUPERSEDED="NNNN=STRING": the target's files contain STRING). A patch that
-# neither applies nor reverse-applies is tried as its DKMS-only rebase (ALT_PATCHES="NNNN=FILE" in
-# dkms/patches/) and otherwise stops the generator. The generator also stops when
+# neither applies nor reverse-applies is tried with ALT_PATCHES="NNNN=FILE|FILE" in dkms/patches/.
+# Declared upstream patches also accept these exact contexts in reverse. The generator also stops when
 #   - a main-package file differs from the copy recorded in dkms/lock.tsv (a stable or linux-surface
 #     change to a file this package replaces; it prints the diff when the reviewed tag is known),
 #   - the set of linux-surface patches that change a module's files differs from its LS_PATCHES (or
@@ -193,6 +193,22 @@ patch_file() {
 
 ver_ge() { [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -n1)" = "$2" ]; }
 
+# Print the first alternative that matches in the requested direction, with the same file filters.
+alternative_patch() { # DIR NNNN [git apply flags...]
+	local dir=$1 number=$2 spec alt alternatives=()
+	shift 2
+	for spec in $ALT_PATCHES; do
+		[ "${spec%%=*}" = "$number" ] || continue
+		IFS='|' read -ra alternatives <<<"${spec#*=}"
+		for alt in "${alternatives[@]}"; do
+			if GIT_CEILING_DIRECTORIES=${dir%/*} git -C "$dir" apply --check "$@" "$DKMS/patches/$alt" 2>/dev/null; then
+				echo "$alt"; return 0
+			fi
+		done
+	done
+	return 1
+}
+
 expand() { # DIR PATTERN...: existing paths under DIR matching the patterns
 	local d=$1 p; shift
 	(cd "$d" && for p in "$@"; do compgen -G "$p" || true; done) | sort -u
@@ -213,15 +229,36 @@ module_variant() {
 	cp -a "$w/a" "$w/base"
 	# shellcheck disable=SC2086
 	for p in $FILES; do incl+=(--include="$p"); done
+	# Later upstream patches can change the context of earlier ones. Undo the
+	# series on a scratch copy, keeping both the build and review inputs intact.
+	local -A upstream=()
+	local reverse=() up alt
+	for p in $PATCHES; do
+		up=$(echo " $UPSTREAM " | grep -oE " $p=[0-9.]+ " | cut -d= -f2 | tr -d ' ') || true
+		if [ -n "$up" ] && ver_ge "$T_SERIES" "$up"; then
+			upstream[$p]=$up
+			reverse=("$p" "${reverse[@]}")
+		fi
+	done
+	if [ ${#reverse[@]} -gt 0 ]; then
+		cp -a "$w/base" "$w/upstream"
+		for p in "${reverse[@]}"; do
+			pf=$(patch_file "$p")
+			if GIT_CEILING_DIRECTORIES=$w git -C "$w/upstream" apply -R "${incl[@]}" "$pf" 2>/dev/null; then
+				continue
+			fi
+			alt=$(alternative_patch "$w/upstream" "$p" -R "${incl[@]}") ||
+				die "$T_TAG $NAME: $p is declared in v${upstream[$p]} but does not reverse-apply: review it"
+			GIT_CEILING_DIRECTORIES=$w git -C "$w/upstream" apply -R "${incl[@]}" "$DKMS/patches/$alt"
+			upstream[$p]+=", verified with dkms/patches/$alt"
+		done
+	fi
 	local applied=() skipped=()
 	for p in $PATCHES; do
-		pf=$(patch_file "$p")
-		local up; up=$(echo " $UPSTREAM " | grep -oE " $p=[0-9.]+ " | cut -d= -f2 | tr -d ' ') || true
-		if [ -n "$up" ] && ver_ge "$T_SERIES" "$up"; then
-			GIT_CEILING_DIRECTORIES=$w git -C "$w/a" apply -R --check "${incl[@]}" "$pf" 2>/dev/null ||
-				die "$T_TAG $NAME: $p is declared in v$up but does not reverse-apply: review it"
-			skipped+=("$p (in v$up)"); continue
+		if [ -n "${upstream[$p]:-}" ]; then
+			skipped+=("$p (in v${upstream[$p]})"); continue
 		fi
+		pf=$(patch_file "$p")
 		# SUPERSEDED="NNNN=STRING": a target whose files contain STRING has its own version of NNNN.
 		local sup; sup=$(echo " $SUPERSEDED " | grep -oE " $p=[^ ]+ " | cut -d= -f2- | tr -d ' ') || true
 		if [ -n "$sup" ] && grep -rqF -- "$sup" "$w/base"; then
@@ -232,18 +269,10 @@ module_variant() {
 			applied+=("$p")
 		elif GIT_CEILING_DIRECTORIES=$w git -C "$w/a" apply -R --check "${incl[@]}" "$pf" 2>/dev/null; then
 			skipped+=("$p (already in the target)")
+		elif alt=$(alternative_patch "$w/a" "$p" "${incl[@]}"); then
+			GIT_CEILING_DIRECTORIES=$w git -C "$w/a" apply "${incl[@]}" "$DKMS/patches/$alt"
+			applied+=("$p (as dkms/patches/$alt)")
 		else
-			# ALT_PATCHES="NNNN=FILE|FILE": try exact-context rebases in order.
-			local alt; alt=$(echo " $ALT_PATCHES " | grep -oE " $p=[^ ]+ " | cut -d= -f2- | tr -d ' ') || true
-			local alternatives=() rebased=0
-			IFS='|' read -ra alternatives <<<"$alt"
-			for alt in "${alternatives[@]}"; do
-				if GIT_CEILING_DIRECTORIES=$w git -C "$w/a" apply --check "${incl[@]}" "$DKMS/patches/$alt" 2>/dev/null; then
-					GIT_CEILING_DIRECTORIES=$w git -C "$w/a" apply "${incl[@]}" "$DKMS/patches/$alt"
-					applied+=("$p (as dkms/patches/$alt)"); rebased=1; break
-				fi
-			done
-			[ "$rebased" = 0 ] || continue
 			GIT_CEILING_DIRECTORIES=$w git -C "$w/a" apply --check "${incl[@]}" "$pf" || true
 			die "$T_TAG $NAME: kernel/patches/$(basename "$pf") does not apply to the target's files"
 		fi

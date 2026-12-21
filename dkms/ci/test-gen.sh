@@ -16,12 +16,13 @@ sha=2222222222222222222222222222222222222222222222222222222222222222
 source_file() { printf '/* fixture */\nint value = %s;\nint untouched = 0;\n' "$1"; }
 prepare() {
 	local tag=$1 value=$2 dir=$CACHE/src/$1
+	local stable=${tag#debian-}; stable=${stable%-*}
 	mkdir -p "$dir/linux/drivers/fixture"
 	source_file "$value" >"$dir/linux/drivers/fixture/driver.c"
 	source_file 0 >"$dir/linux/drivers/fixture/support.c"
-	printf '7.3.9 %s %s - v2\n' "$commit" "$sha" >"$dir/stamp"
+	printf '%s %s %s - v2\n' "$stable" "$commit" "$sha" >"$dir/stamp"
 	: >"$dir/touch"
-	printf '%s\t%s-surface\t7.3.9\t%s\t%s\t-\n' "$tag" "${tag#debian-}" "$commit" "$sha" >>"$D/targets.tsv"
+	printf '%s\t%s-surface\t%s\t%s\t%s\t-\n' "$tag" "${tag#debian-}" "$stable" "$commit" "$sha" >>"$D/targets.tsv"
 	printf 'debian\tdrivers/fixture/driver.c\t%s\t%s\n' "$(sha256sum "$dir/linux/drivers/fixture/driver.c" | cut -d' ' -f1)" "$tag" >>"$D/lock.tsv"
 	printf 'debian\tdrivers/fixture/support.c\t%s\t%s\n' "$(sha256sum "$dir/linux/drivers/fixture/support.c" | cut -d' ' -f1)" "$tag" >>"$D/lock.tsv"
 }
@@ -126,3 +127,51 @@ printf '\n/* unreviewed */\n' >>"$CACHE/src/debian-7.3.9-3/linux/drivers/fixture
 check 1 debian-7.3.9-3
 grep -q 'files changed since review' "$T/log"
 echo 'ok mixed module sets still require reviewed source'
+
+# Like ipu-bridge, the second upstream patch changes a line added by the first.
+cat >>"$D/modules/fixture.conf" <<'CONF'
+PATCHES="0001 0003 0004"
+UPSTREAM="0001=7.4 0003=7.4"
+CONF
+patch_file 2 4 "$T/repo/kernel/patches/0003-fixture.patch"
+patch_file 4 5 "$T/repo/kernel/patches/0004-fixture.patch"
+prepare debian-7.3.9-4 0
+check 0 debian-7.3.9-4
+grep -Fxq '  applied 0001 0003 0004' "$T/out/SOURCES"
+echo 'ok older series still apply all patches in order'
+prepare debian-7.4.1-1 4
+check 0 debian-7.4.1-1
+grep -Fxq '  skipped 0001 (in v7.4)' "$T/out/SOURCES"
+grep -Fxq '  skipped 0003 (in v7.4)' "$T/out/SOURCES"
+source_file 5 | cmp - "$T/out/variants/"*/fixture/driver.c
+source_file 4 | cmp - "$CACHE/src/debian-7.4.1-1/linux/drivers/fixture/driver.c"
+echo 'ok overlapping upstream patches leave the reviewed source intact for later patches'
+printf '\n/* unreviewed */\n' >>"$CACHE/src/debian-7.4.1-1/linux/drivers/fixture/driver.c"
+check 1 debian-7.4.1-1
+grep -q 'files changed since review' "$T/log"
+echo 'ok upstream verification does not bypass source review'
+prepare debian-7.4.1-2 2
+check 1 debian-7.4.1-2
+grep -q '0003 is declared in v7.4 but does not reverse-apply' "$T/log"
+echo 'ok a missing declared upstream patch stops generation'
+
+# The reverse alternative must restore 0001's context before that patch can be checked.
+cat >>"$D/modules/fixture.conf" <<'CONF'
+ALT_PATCHES="0001=first.patch|second.patch 0003=backport.patch|mainline.patch"
+CONF
+patch_file 2 8 "$T/repo/kernel/patches/0003-fixture.patch"
+patch_file 2 6 "$D/patches/backport.patch"
+patch_file 2 4 "$D/patches/mainline.patch"
+prepare debian-7.4.1-3 4
+check 0 debian-7.4.1-3
+grep -Fxq '  skipped 0003 (in v7.4, verified with dkms/patches/mainline.patch)' "$T/out/SOURCES"
+source_file 5 | cmp - "$T/out/variants/"*/fixture/driver.c
+patch_file 6 7 "$T/repo/kernel/patches/0004-fixture.patch"
+prepare debian-7.4.1-4 6
+check 0 debian-7.4.1-4
+grep -Fxq '  skipped 0003 (in v7.4, verified with dkms/patches/backport.patch)' "$T/out/SOURCES"
+source_file 7 | cmp - "$T/out/variants/"*/fixture/driver.c
+echo 'ok reverse checks select the matching upstream or backport context'
+check 1 debian-7.4.1-2
+grep -q '0003 is declared in v7.4 but does not reverse-apply' "$T/log"
+echo 'ok alternatives that only apply forward cannot verify an upstream patch'
