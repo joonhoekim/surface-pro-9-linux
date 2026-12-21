@@ -1,4 +1,4 @@
-<!-- source-blob: 6fa59965cc94 -->
+<!-- source-blob: 00b1dc4593b2 -->
 # 시험 계획
 
 먼저 [설치 후 점검](#설치-후-점검사람-없이)으로 설정을 바꾸지 않고 현재 상태를 확인한다. 그다음 시험할 기능을 고른다.
@@ -169,7 +169,7 @@ NixOS 모듈의 `hardware.surface-pro-9.diagnostics.enable`(기본 켬)이 아�
 
 ## 설치 후 점검(사람 없이)
 
-`sudo tools/linux/post-install-check.sh`는 `~/sp9-check-<host>/`에 영역별 파일과 `summary.txt`를 만든다.
+`sudo tools/linux/post-install-check.sh`는 `~/sp9-check-<host>-<id>/`에 영역별 파일과 `summary.txt`를 만든다.
 네트워크를 쓰지 않고 읽기만 한다(i2c 없음, `hda-verb` 없음, 카메라 스트리밍 없음, sysfs 쓰기 없음). root가 아니면
 debugfs, ACPI 테이블, libinput, turbostat, `iptsd-check-device`를 건너뛴다.
 DIFF와 MISSING은 기기 상태만 가리킨다. 도구가 설치되지 않은 항목은 대신 sysfs와
@@ -181,7 +181,7 @@ NixOS에서는 PATH에 `/run/current-system/sw/bin`과 사용자 프로필을 �
 | 파일 | 다루는 조사 시험 항목 |
 |---|---|
 | `00-system.txt`, `kernel-log.txt` | 커널, cmdline, Secure Boot, lockdown, 펌웨어 로드 실패, DMI(시리얼 제외) |
-| `10-pen-touch.txt`, `hid/` | pen-touch 시험 1, 2, 6, 7(장치, 디스크립터), 9(fwupd), iptsd 상태와 설정 |
+| `10-pen-touch.txt`, `hid/` | pen-touch 시험 1, 2, 6, 7(장치, 디스크립터), 9(fwupd), sp9-digitizerd와 iptsd의 실행 상태, iptsd 설정 |
 | `20-camera.txt` | camera 시험 1, 2, 3, 4(`cam -l`까지. 없으면 서브디바이스 등록만), 7과 8(`camera_sensor_rotation`과 `focus_absolute` 컨트롤 유무) |
 | `30-sam-platform.txt` | sam-platform 시험 1, 2, 6, 8(목록), 9(GPE 카운트), 10과 11(입력 장치 존재), 12(iio 목록) |
 | `40-audio.txt`, `codec-*.txt` | audio 시험 1, 2, 7, 10 |

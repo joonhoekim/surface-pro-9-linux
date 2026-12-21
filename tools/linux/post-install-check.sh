@@ -3,8 +3,9 @@
 # Copyright (C) 2026 Joonhoe Kim
 # Surface Pro 9 (Intel): gather everything the post-install test items of docs/research/gaps ask for that can be read unattended.
 # Read-only: no module loads, no sysfs/debugfs writes, no i2c or hda-verb access, no camera streaming, no network.
-# Usage: post-install-check.sh [OUTDIR]      (default: ~/sp9-check-<host>/ of the invoking user)
+# Usage: post-install-check.sh [OUTDIR]      (default: a new ~/sp9-check-<host>-<id>/ per run)
 #        sudo post-install-check.sh [OUTDIR]  (adds root-only parts: dmesg, debugfs, ACPI tables, libinput, turbostat)
+# An explicit OUTDIR must be new or empty. The helper creates a private directory before calling us.
 # Output: one file per area plus summary.txt. MAC addresses (also in the dev_XX_XX form of BlueZ), UUIDs, serial
 # lines and Wi-Fi network names are masked in every file; Bluetooth device names other than the pen's are left out,
 # and the EDID is kept only as edid-decode text without its hex dump.
@@ -15,6 +16,62 @@
 
 # sum() always succeeds, so "A && sum || sum" is a plain if/else; sh -c bodies are single-quoted on purpose.
 # shellcheck disable=SC2015,SC2016,SC2012,SC2129
+report_dir() {
+	local dir=${1:-}
+	if [ -z "$dir" ]; then
+		mktemp -d -- "${RUN_HOME:-$HOME}/sp9-check-$(hostname -s)-XXXXXXXX"
+		return
+	fi
+	(umask 077; mkdir -p -- "$dir") || return 1
+	local entry
+	entry=$(find -H "$dir" -mindepth 1 -maxdepth 1 -printf x -quit) || return 1
+	if [ -n "$entry" ]; then
+		echo "post-install-check: use a new or empty output directory: $dir" >&2
+		return 1
+	fi
+	printf '%s\n' "$dir"
+}
+
+# sum AREA ID STATUS TEXT
+sum() { printf '%-6s %-10s %-8s %s\n' "$1" "$2" "$3" "$4" >> "$SUMMARY"; }
+
+touch_status() {
+	local units unit digitizer=false iptsd=false inputs=$1
+	if units=$(systemctl list-units --type=service --state=running --plain --no-legend --no-pager \
+		'sp9-digitizerd.service' 'iptsd.service' 'iptsd@*.service' 2>/dev/null); then
+		while read -r unit _; do
+			case $unit in
+			sp9-digitizerd.service) digitizer=true ;;
+			iptsd.service|iptsd@*.service) iptsd=true ;;
+			esac
+		done <<< "$units"
+		if $digitizer && $iptsd; then
+			sum TOUCH daemon DIFF "sp9-digitizerd and iptsd both running"
+		elif $digitizer; then
+			sum TOUCH daemon MATCH "sp9-digitizerd running"
+		elif $iptsd; then
+			sum TOUCH daemon MATCH "iptsd running"
+		else
+			sum TOUCH daemon MISSING "neither sp9-digitizerd nor iptsd running"
+		fi
+	else
+		sum TOUCH daemon SKIP "cannot query running units with systemctl"
+	fi
+	# Both daemons use IPTSD Virtual names with the same vendor and product IDs.
+	if [ -r "$inputs" ]; then
+		local n
+		n=$(grep -c '^N: Name="IPTSD Virtual ' "$inputs" || true)
+		sum TOUCH inputs INFO "$n virtual IPTS input devices"
+		if awk '/^N: Name=".*045E:0C52/ && !/^N: Name="IPTSD Virtual / { found=1 } END { exit !found }' "$inputs"; then
+			sum TOUCH dup INFO "kernel input device 045E:0C52 present: check duplicate events (gap pen-touch #12, PEN-8)"
+		fi
+	else
+		sum TOUCH inputs SKIP "cannot read $inputs"
+	fi
+}
+
+# Tests source the reporting functions without collecting data from this machine.
+if [[ ${BASH_SOURCE[0]} != "$0" ]]; then return 0; fi
 set -u
 export LC_ALL=C
 
@@ -26,10 +83,9 @@ IS_ROOT=0
 RUN_USER=${SUDO_USER:-$(id -un)}
 RUN_HOME=$(getent passwd "$RUN_USER" | cut -d: -f6)
 RUN_UID=$(id -u "$RUN_USER")
-OUT=${1:-${RUN_HOME:-$HOME}/sp9-check-$(hostname -s)}
-mkdir -p "$OUT" || { echo "cannot create $OUT" >&2; exit 1; }
+OUT=$(report_dir "${1:-}") || exit 1
 SUMMARY=$OUT/summary.txt
-: > "$SUMMARY"
+(set -C; : > "$SUMMARY") || exit 1
 
 # NixOS has no /usr/bin: system tools live in these profiles, and root's PATH (sudo secure_path, a systemd unit)
 # does not always include them. Appended, so a distro's own PATH order is unchanged.
@@ -58,9 +114,6 @@ REFHASH=$REPO/docs/reference/firmware-hashes.tsv
 refhash() { [ -r "$REFHASH" ] && awk -F'\t' -v n="$1" '!/^#/ && index($3, n) == 1 { print $1; exit }' "$REFHASH"; }
 refsize() { [ -r "$REFHASH" ] && awk -F'\t' -v n="$1" '!/^#/ && index($3, n) == 1 { print $2; exit }' "$REFHASH"; }
 refname() { [ -r "$REFHASH" ] && awk -F'\t' -v h="$1" -v n="$2" '!/^#/ && $1 == h && index($3, n) == 1 { print $3; exit }' "$REFHASH"; }
-
-# sum AREA ID STATUS TEXT
-sum() { printf '%-6s %-10s %-8s %s\n' "$1" "$2" "$3" "$4" >> "$SUMMARY"; }
 
 # run FILE TITLE CMD...  (output appended, masked, 60 s limit)
 run() {
@@ -178,8 +231,8 @@ else sum SYS fw-load DIFF "$nerr firmware load failure lines (00-system.txt)"; f
 # ---------------------------------------------------------------- pen / touch
 F=10-pen-touch.txt
 { printf '\n### kernel log: ithc / ipts / hid 0C52\n'; kgrep 'ithc|ipts|0c52'; } >> "$OUT/$F"
-run $F "iptsd units" systemctl list-units --all --no-pager 'iptsd*'
-run $F "iptsd journal" journalctl -b --no-pager --no-hostname -o short-monotonic -u 'iptsd*'
+run $F "touch units" systemctl list-units --all --no-pager sp9-digitizerd.service 'iptsd*'
+run $F "touch journal" journalctl -b --no-pager --no-hostname -o short-monotonic -u sp9-digitizerd.service -u 'iptsd*'
 # The iptsd tools sit next to the daemon binary. On NixOS that is a store path that is not on PATH, and the
 # presets are under the same prefix instead of /usr/share.
 # As root the tool is run, so a directory found through a process or a unit is used only when the tool and
@@ -257,16 +310,7 @@ rootrun $F "fwupd devices" fwupdmgr get-devices --no-unreported-check
 if lsmod | grep -q '^ithc'; then sum TOUCH ithc MATCH "ithc loaded"; else sum TOUCH ithc MISSING "ithc not loaded"; fi
 nie=$(kgrep 'ithc.*(timeout|fail|error)' | wc -l)
 [ "$nie" -gt 0 ] && sum TOUCH ithc-err DIFF "$nie ithc error lines in kernel log (10-pen-touch.txt; gap pen-touch #13)"
-if systemctl is-active --quiet 'iptsd@*' 2>/dev/null || systemctl list-units --no-legend 'iptsd*' 2>/dev/null | grep -q running; then
-	sum TOUCH iptsd MATCH "iptsd running"
-else
-	sum TOUCH iptsd MISSING "no running iptsd unit"
-fi
-nipts=$(grep -c '^N: Name=".*IPTS' /proc/bus/input/devices 2>/dev/null)
-sum TOUCH inputs INFO "${nipts:-0} input devices named IPTS (iptsd uinput)"
-if grep -q '^N: Name=".*045E:0C52' /proc/bus/input/devices 2>/dev/null; then
-	sum TOUCH dup INFO "kernel input device 045E:0C52 present: check duplicate events (gap pen-touch #12, PEN-8)"
-fi
+touch_status /proc/bus/input/devices
 ls /etc/iptsd.d/*.conf >/dev/null 2>&1 && sum TOUCH config INFO "iptsd local config present" || sum TOUCH config INFO "no /etc/iptsd.d/*.conf (defaults 40/36/15)"
 if have bluetoothctl; then
 	bt=$(timeout 10 bluetoothctl devices 2>/dev/null </dev/null | grep -ci 'pen')

@@ -169,7 +169,7 @@ Capture with `cam` (libcamera-tools). Use the names from the output of `cam -l`.
 
 ## Post-install check (unattended)
 
-`sudo tools/linux/post-install-check.sh` creates per-area files and `summary.txt` in `~/sp9-check-<host>/`. It does
+`sudo tools/linux/post-install-check.sh` creates per-area files and `summary.txt` in `~/sp9-check-<host>-<id>/`. It does
 not use the network and only reads (no i2c, no `hda-verb`, no camera streaming, no sysfs writes). Without root it
 skips debugfs, the ACPI tables, libinput, turbostat and `iptsd-check-device`.
 DIFF and MISSING refer to the state of the device only. For an item whose tool is not installed it reads sysfs and
@@ -181,7 +181,7 @@ buffer overflows, the early boot lines are missing from dmesg).
 | File | Research test items covered |
 |---|---|
 | `00-system.txt`, `kernel-log.txt` | Kernel, cmdline, Secure Boot, lockdown, firmware load failures, DMI (without serials) |
-| `10-pen-touch.txt`, `hid/` | pen-touch tests 1, 2, 6, 7 (devices, descriptors), 9 (fwupd), iptsd state and configuration |
+| `10-pen-touch.txt`, `hid/` | pen-touch tests 1, 2, 6, 7 (devices, descriptors), 9 (fwupd), sp9-digitizerd and iptsd status, iptsd configuration |
 | `20-camera.txt` | camera tests 1, 2, 3, 4 (up to `cam -l`; without it, only sub-device registration), 7 and 8 (presence of the `camera_sensor_rotation` and `focus_absolute` controls) |
 | `30-sam-platform.txt` | sam-platform tests 1, 2, 6, 8 (list), 9 (GPE counts), 10 and 11 (input devices exist), 12 (iio list) |
 | `40-audio.txt`, `codec-*.txt` | audio tests 1, 2, 7, 10 |

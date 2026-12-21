@@ -169,7 +169,7 @@ Boot the new kernel, then check it from the repository root.
 
 ```sh
 uname -r                                            # 7.3.4-sp9
-sudo tools/linux/post-install-check.sh              # report in ~/sp9-check-<host>/, summary.txt first
+sudo tools/linux/post-install-check.sh              # report in ~/sp9-check-<host>-<id>/, summary.txt first
 ```
 
 The collector is read-only and works on any distribution; what it reports, and what to expect first:

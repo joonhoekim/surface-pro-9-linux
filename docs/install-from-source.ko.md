@@ -1,4 +1,4 @@
-<!-- source-blob: c858853d0720 -->
+<!-- source-blob: e55a364cafa9 -->
 # 소스에서
 
 이 프로젝트에서 배포판용 패키지를 제공하지 않거나 이 저장소의 전체 커널을 쓰려면 소스에서 설치한다.
@@ -169,7 +169,7 @@ Python 3.10 이상. `surface-pen-connect`는 `dbus-next`가 필요하다. 디렉
 
 ```sh
 uname -r                                            # 7.3.4-sp9
-sudo tools/linux/post-install-check.sh              # report in ~/sp9-check-<host>/, summary.txt first
+sudo tools/linux/post-install-check.sh              # report in ~/sp9-check-<host>-<id>/, summary.txt first
 ```
 
 수집기는 읽기만 하며 어느 배포판에서든 동작한다. 그것이 보고하는 것과 먼저 예상할 것:

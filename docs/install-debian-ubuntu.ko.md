@@ -1,4 +1,4 @@
-<!-- source-blob: 54d01d80f281 -->
+<!-- source-blob: f16b4fbc40bc -->
 # Debian과 Ubuntu
 
 [기기를 준비하고](install-prepare.ko.md) Debian이나 Ubuntu를 평소대로 설치한다.
@@ -201,7 +201,7 @@ Initramfs: Ubuntu 24.04와 Debian 13은 initramfs-tools로, Ubuntu 26.04는 drac
 
 ```sh
 sp9-ctl packages                                   # versions, the sp9-dkms modules of the running kernel, the update command
-sudo /usr/libexec/sp9-helper/post-install-check.sh # report in ~/sp9-check-<host>/
+sudo /usr/libexec/sp9-helper/post-install-check.sh # report in ~/sp9-check-<host>-<id>/
 ```
 
 [보고서를 읽는다](install.ko.md#진단). 실험 단계인 카메라 패키지도 설치하려면 [5절](#5-카메라실험적)을 따른다.

@@ -293,7 +293,6 @@ Then run the post-install check from a clone of this repository, and with the he
 ```sh
 git clone https://github.com/joonhoekim/surface-pro-9-linux
 sudo surface-pro-9-linux/tools/linux/post-install-check.sh
-less ~/sp9-check-*/summary.txt
 ```
 
 What to expect first is in [device behaviour](install-reference.md#known-limits-you-will-meet-first).

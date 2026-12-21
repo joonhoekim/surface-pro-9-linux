@@ -198,7 +198,7 @@ After rebooting with the new kernel command line, initramfs, PSR settings and mo
 
 ```sh
 sp9-ctl packages                                   # versions, the sp9-dkms modules of the running kernel, the update command
-sudo /usr/lib/sp9-helper/post-install-check.sh     # report in ~/sp9-check-<host>/
+sudo /usr/lib/sp9-helper/post-install-check.sh     # report in ~/sp9-check-<host>-<id>/
 ```
 
 [Read the report](install.md#diagnostic-checks). If you want the experimental camera package, follow

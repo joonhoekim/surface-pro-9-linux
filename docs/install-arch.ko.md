@@ -1,4 +1,4 @@
-<!-- source-blob: f2900d877a7b -->
+<!-- source-blob: 18961905480e -->
 # Arch Linux
 
 [기기를 준비하고](install-prepare.ko.md) Arch를 평소대로 설치한다.
@@ -199,7 +199,7 @@ DKMS 모듈을 설치했다면 재부팅 전에 [4절](#4-커널-모듈sp9-dkms�
 
 ```sh
 sp9-ctl packages                                   # versions, the sp9-dkms modules of the running kernel, the update command
-sudo /usr/lib/sp9-helper/post-install-check.sh     # report in ~/sp9-check-<host>/
+sudo /usr/lib/sp9-helper/post-install-check.sh     # report in ~/sp9-check-<host>-<id>/
 ```
 
 [보고서를 읽는다](install.ko.md#진단). 실험 단계인 카메라 패키지도 설치하려면 [5절](#5-카메라실험적)을 따른다.

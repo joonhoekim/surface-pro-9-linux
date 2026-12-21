@@ -1,4 +1,4 @@
-<!-- source-blob: 6684d1f9292c -->
+<!-- source-blob: 128cc16641a3 -->
 # 설치
 
 이미 리눅스를 쓴다면 [배포판을 고른다](#지원). 기기용 패키지까지 설치했다면
@@ -108,8 +108,8 @@ cat /sys/bus/iio/devices/iio:device*/in_accel_hysteresis 2>/dev/null   # 0: the 
 전면이나 후면 카메라가 목록에 없으면 [카메라 설정을 확인한다](troubleshooting.ko.md#앱이-전면-또는-후면-카메라를-찾지-못한다).
 
 **설치 후 점검**은 시스템 설정을 바꾸지 않는다. 아래에서 설치 방법에 맞는 명령 하나를 실행한다.[^check-path]
-어느 배포판에서든 자동으로 점검할 수 있는 항목을 모두 수집한다. `~/sp9-check-<host>/`에서
-`summary.txt`를 먼저 읽고 항목별 파일을 살펴본다.
+어느 배포판에서든 자동으로 점검할 수 있는 항목을 모두 수집한다. 실행할 때마다
+`~/sp9-check-<host>-<id>/` 디렉터리를 새로 만들고 마지막에 경로를 출력한다.
 
 | 시스템 | 명령 |
 |---|---|
@@ -117,9 +117,8 @@ cat /sys/bus/iio/devices/iio:device*/in_accel_hysteresis 2>/dev/null   # 0: the 
 | Arch | `sudo /usr/lib/sp9-helper/post-install-check.sh` |
 | NixOS, 소스에서 설치 | 저장소 루트에서 `sudo tools/linux/post-install-check.sh` |
 
-```sh
-less ~/sp9-check-*/summary.txt
-```
+출력된 경로에서 `summary.txt`를 먼저 읽고 항목별 파일을 살펴본다. 저장 위치를 지정하려면
+스크립트의 첫 인자로 새 디렉터리 경로나 비어 있는 디렉터리 경로를 넘긴다.
 
 도우미가 있으면 `sp9-ctl diagnostics`로 같은 결과를 tar.gz 보고서로 받을 수 있다.
 

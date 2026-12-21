@@ -1,4 +1,4 @@
-<!-- source-blob: 9e0d7ed24c9d -->
+<!-- source-blob: 0dac2096deb1 -->
 # NixOS
 
 **지원하는 구성이다.** 개발 기기에서는 윈도우와 NixOS를 듀얼 부트로 쓴다.
@@ -280,7 +280,6 @@ bootctl status                    # Secure Boot: disabled, systemd-boot on the E
 ```sh
 git clone https://github.com/joonhoekim/surface-pro-9-linux
 sudo surface-pro-9-linux/tools/linux/post-install-check.sh
-less ~/sp9-check-*/summary.txt
 ```
 
 먼저 마주칠 것은 [기능별 동작과 한계](install-reference.ko.md#먼저-마주칠-알려진-한계)에 있다.

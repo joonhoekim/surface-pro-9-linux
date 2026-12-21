@@ -1,4 +1,4 @@
-<!-- source-blob: addfa5937fac -->
+<!-- source-blob: ef3d7eb45650 -->
 # tools/
 
 수집·측정 도구다. 리눅스 도구는 기기에서 돌리고, 윈도우 도구는 조사 문서가 비교 대상으로 삼는 윈도우 기준을 읽는 데 썼다.
@@ -27,7 +27,7 @@
 | [`vbt-extract.py`](vbt-extract.py) | 펌웨어 이미지(예: Surface UEFI 캡슐)에서 Intel VBT를 뽑아 sha256과 함께 저장한다. 디코딩은 `intel_vbt_decode`로 한다. VBT는 이 저장소에 없다 |
 | [`windows/driver-map.ps1`](windows/driver-map.ps1) | 장치별 드라이버 패키지(INF, DriverStore 폴더, 파일 목록)를 로컬에 `hw\windows\driver-packages.txt`로 쓴다 |
 | [`windows/hid-caps.ps1`](windows/hid-caps.ps1) | HID 컬렉션마다 capabilities(링크 컬렉션, 버튼·값 usage, 논리·물리 범위, 리포트 ID)를 덤프한다. `-Filter`는 장치 경로에 대한 정규식을 받는다. 블루투스 주소는 가린다 |
-| [`linux/post-install-check.sh`](linux/post-install-check.sh) | 설치 후 리눅스에서: 조사 문서의 시험 항목 가운데 자동으로 확인할 수 있는 것을 아무것도 바꾸지 않고 모두 읽고, 결과를 `~/sp9-check-<host>/`에 모은다(네트워크 없음, root 전용 부분은 sudo로 돌릴 때만). 런타임 VBT, EDID, DSDT를 [`docs/reference/firmware-hashes.tsv`](../docs/reference/firmware-hashes.tsv)의 해시와 비교한다. 도구가 없으면 대신 sysfs나 procfs를 읽거나, 그 도구 이름과 함께 SKIP을 기록한다(NixOS 프로필 경로는 스스로 찾는다) |
+| [`linux/post-install-check.sh`](linux/post-install-check.sh) | 설치 후 리눅스에서: 조사 문서의 시험 항목 가운데 자동으로 확인할 수 있는 것을 아무것도 바꾸지 않고 모두 읽고, 결과를 `~/sp9-check-<host>-<id>/`에 모은다(네트워크 없음, root 전용 부분은 sudo로 돌릴 때만). 런타임 VBT, EDID, DSDT를 [`docs/reference/firmware-hashes.tsv`](../docs/reference/firmware-hashes.tsv)의 해시와 비교한다. 도구가 없으면 대신 sysfs나 procfs를 읽거나, 그 도구 이름과 함께 SKIP을 기록한다(NixOS 프로필 경로는 스스로 찾는다) |
 | [`public-scan.sh`](public-scan.sh) | 트리에서 공개하면 안 되는 것을 읽기만 해서 점검한다: 한글 텍스트, MAC·블루투스 주소, 홈 경로, 바이너리 안의 위치를 가리키는 참조, 바이너리 파일과 너무 큰 파일, 그리고 커밋하지 않은 로컬 패턴 파일에 적힌 이름 |
 | [`linux/build-kernel.sh`](linux/build-kernel.sh) | x86-64 리눅스 호스트에서: v7.3.4 + linux-surface + `kernel/patches`를 적용하고, 설정을 검증하고, Debian 패키지(기본값)나 tarball을 빌드한다. MOK 서명은 선택이다(`--sign-key`, `--sign-cert`; `--make-key`는 키 쌍을 만든다. 저장소 디렉터리 안의 키는 거부한다). `--tarball`, `--prepare-only`. 결과는 `out/kernel/dist/`에 있다. 끝까지 실행해 본 적이 없다([docs/install-from-source.md](../docs/install-from-source.ko.md)) |
 | [`windows/baseline/baseline.ps1`](windows/baseline/README.ko.md) | 윈도우에서 docs/test-plan.md의 시험을 단계별로 진행하면서 펜, 터치, HID, 블루투스 ETW, 오디오, 카메라, 센서, 전력 로그를 자동으로 모으고, 결과 행을 리눅스 결과와 같은 형식으로 로컬에 기록한다. `-List`, `-Test ID`, `-Area X`, `-DryRun` |

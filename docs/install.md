@@ -112,8 +112,8 @@ On NixOS or a source build with the patched libcamera, run `cam -l`. If either t
 missing, [check the camera setup](troubleshooting.md#an-app-cannot-find-the-front-or-rear-camera).
 
 For a read-only **post-install check**, run the command for your system.[^check-path] It collects everything
-that can be checked unattended on any distribution. Read `summary.txt` first, then the file for each area
-in `~/sp9-check-<host>/`.
+that can be checked unattended on any distribution. Each run creates a new directory under your home
+directory (`~/sp9-check-<host>-<id>/`) and prints its path at the end.
 
 | System | Command |
 |---|---|
@@ -121,9 +121,8 @@ in `~/sp9-check-<host>/`.
 | Arch | `sudo /usr/lib/sp9-helper/post-install-check.sh` |
 | NixOS, from source | `sudo tools/linux/post-install-check.sh` from the repository root |
 
-```sh
-less ~/sp9-check-*/summary.txt
-```
+Read `summary.txt` first, then the file for each area. To choose a different output directory,
+pass a new or empty directory as the script's first argument.
 
 With the helper, `sp9-ctl diagnostics` runs the same collector and produces a tar.gz report.
 
