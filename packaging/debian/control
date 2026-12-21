@@ -128,8 +128,9 @@ Enhances:
 Description: Surface Pro 9 (Intel) kernel command line
  Adds the kernel parameters this project recommends for the Surface Pro 9 on
  the linux-surface kernel to GRUB through /etc/default/grub.d and runs
- update-grub. Removing the package removes them again. Other boot loaders: the
- parameters are in /usr/share/sp9-platform/cmdline.
+ update-grub. An ordinary removal keeps the package's GRUB drop-in and its
+ parameters. Run apt purge sp9-cmdline to remove both. For other boot loaders,
+ the parameters are in /usr/share/sp9-platform/cmdline.
 
 Package: sp9-archive-keyring
 Architecture: all

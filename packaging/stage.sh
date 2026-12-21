@@ -133,7 +133,7 @@ cmdline)
 		install -d "$d/etc/default/grub.d"
 		{
 			echo "# sp9-cmdline: the kernel parameters of userspace/platform/cmdline/sp9-platform.cmdline."
-			echo "# update-grub reads this file; removing the package removes the parameters again."
+			echo "# apt remove keeps this file and its parameters. Run apt purge sp9-cmdline to remove both."
 			# shellcheck disable=SC2016
 			printf 'GRUB_CMDLINE_LINUX_DEFAULT="${GRUB_CMDLINE_LINUX_DEFAULT} %s"\n' "$p"
 		} > "$d/etc/default/grub.d/sp9-platform.cfg"
