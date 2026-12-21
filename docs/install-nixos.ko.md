@@ -1,9 +1,12 @@
-<!-- source-blob: 2b722ec7f439 -->
+<!-- source-blob: 9e0d7ed24c9d -->
 # NixOS
 
-윈도우 옆에 NixOS를 설치한 뒤 이 저장소의 커널과 NixOS 모듈을 얹는다. **지원**한다. 이 프로젝트를 개발하는 기기가 이것으로 돌고,
-[hardware-status.md](hardware-status.ko.md)도 이 위에서 측정했다. 개요와 점검:
-[install.md](install.ko.md). 모듈 옵션: [nixos.md](nixos.ko.md).
+**지원하는 구성이다.** 개발 기기에서는 윈도우와 NixOS를 듀얼 부트로 쓴다.
+[하드웨어 상태](hardware-status.ko.md)는 이 구성에서 측정했다.
+
+- **처음 설치할 때** [기기를 준비하고](#1-기기-준비) 배포판 커널로 NixOS를 설치한 뒤 이 저장소의 모듈과 커널을 켠다.
+  마지막으로 [설치를 확인한다](#5-확인).
+- **이미 설치했다면** [되돌리기](#6-되돌리기), [설치 후 관리](#7-설치-후), [모듈 옵션](nixos.ko.md)을 참고한다.
 
 이 페이지는 이 기기에 고유한 것만 다룬다. [NixOS 매뉴얼](https://nixos.org/manual/nixos/stable/#sec-installation)의
 설치 장과 flake를 안다고 가정한다. 아래의 동작하는 구성은 설치된 기기에서 읽은 것이다. 이 형태로 실행한 적이 없는 단계는
@@ -280,7 +283,7 @@ sudo surface-pro-9-linux/tools/linux/post-install-check.sh
 less ~/sp9-check-*/summary.txt
 ```
 
-먼저 마주칠 것은 [install.md](install.ko.md#먼저-마주칠-알려진-한계)에 있다.
+먼저 마주칠 것은 [기능별 동작과 한계](install-reference.ko.md#먼저-마주칠-알려진-한계)에 있다.
 
 ## 6. 되돌리기
 
@@ -310,7 +313,7 @@ less ~/sp9-check-*/summary.txt
 
 ## 7. 설치 후
 
-- **펌웨어 업데이트**는 윈도우를 남겼다면 Windows Update로 온다([install.md](install.ko.md#먼저-마주칠-알려진-한계)).
+- **펌웨어 업데이트**는 윈도우를 남겼다면 Windows Update로 온다([기능별 동작과 한계](install-reference.ko.md#먼저-마주칠-알려진-한계)).
 - **`/boot`의 빈 공간**: `/boot`가 EFI 시스템 파티션이면 가끔 `df -h /boot`로 확인한다.
 - **커널 작업.** 드라이버를 바꿀 때마다 커널 전체를 다시 빌드하면 느리다. [nixos.md](nixos.ko.md)는 부팅한 커널에 맞춰
   모듈 하나만 다시 빌드하는 루프를 설명한다([`tools/linux/kmod-dev.sh`](../tools/linux/kmod-dev.sh)).

@@ -1,4 +1,4 @@
-<!-- source-blob: 4bc6a285332e -->
+<!-- source-blob: addfa5937fac -->
 # tools/
 
 수집·측정 도구다. 리눅스 도구는 기기에서 돌리고, 윈도우 도구는 조사 문서가 비교 대상으로 삼는 윈도우 기준을 읽는 데 썼다.
@@ -55,7 +55,7 @@
 | [`linux/s2idle-trace.sh`](linux/s2idle-trace.sh) | 리눅스에서 사람 없이 s2idle을 되풀이 측정한다: `rtcwake -m freeze`를 N 주기 돌리고, 주기마다 pmc_core 체류율, `low_power_idle_*_residency_us`, suspend_stats, 깨우기 원인, dmesg(LPS0 `_DSM`, 충족되지 않은 제약), ftrace(PM 콜백, `ssam`), 배터리 에너지(mW)를 `summary.tsv`에 넣는다. `-n -s -a -t(pm_test) --turbostat`. 바꾼 설정은 되돌린다. root로 실행한다 |
 | [`linux/perf-profiles.sh`](linux/perf-profiles.sh) | 플랫폼 프로필마다 같은 CPU 부하(`stress-ng`)를 건 뒤 `performance`에서 긴 부하를 건다(시험 계획 SAM-5, PWR-9). 5초마다 turbostat(PkgWatt, PkgTmp, Bzy_MHz), 팬 rpm, 패키지 온도, `surface_thermal` 최댓값과 temp9를 읽고, 실행마다 한 줄을 `summary.tsv`에 쓴다. `-l -c -s -o`. 끝에 프로필을 되돌린다. root로 실행한다. 윈도우 `perf-modes.ps1`의 짝이다 |
 | [`linux/kmod-dev.sh`](linux/kmod-dev.sh) | NixOS의 모듈 개발 루프: `nix develop .#kernel-dev` 안에서 부팅한 커널 derivation의 src, 패치, `dev` 출력(.config, Module.symvers; `dev`가 없으면 `/proc/config.gz`)으로 `~/.cache/sp9-kdev/src`를 만들고(`prepare`), `make M=`으로 디렉터리 하나만 빌드하고(`build`), 모듈을 그 holder와 함께 내린 뒤 새 모듈을 `insmod`하고(`load`), 커밋을 `kernel/patches/`의 다음 번호로 내보낸다(`patch`). 설명은 [docs/nixos.md](../docs/nixos.ko.md)의 모듈 개발 루프 절에 있다 |
-| [`linux/digitizer-snapshot.sh`](linux/digitizer-snapshot.sh) | 터치와 펜이 함께 멈췄을 때: 몇 초 동안 만지면서 단계마다(ithc 인터럽트, hidraw 바이트, `sp9-digitizerd` 카운터, 가상 evdev 바이트) 세고 입력이 어디서 멈추는지 알려 준다. THC 레지스터, 저널, 데몬 상태를 로컬에 저장한다. 읽기 전용. [digitizerd.md](../docs/digitizerd.ko.md) 14절 |
+| [`linux/digitizer-snapshot.sh`](linux/digitizer-snapshot.sh) | 터치와 펜이 함께 멈췄을 때: 몇 초 동안 만지면서 단계마다(ithc 인터럽트, hidraw 바이트, `sp9-digitizerd` 카운터, 가상 evdev 바이트) 세고 입력이 어디서 멈추는지 알려 준다. THC 레지스터, 저널, 데몬 상태를 로컬에 저장한다. 읽기 전용. [입력 멈춤 진단](../docs/digitizerd-internals.ko.md#14-터치와-펜이-같이-멈출-때) |
 | [`linux/ithc-rearm.sh`](linux/ithc-rearm.sh) | THC에 RX 데이터가 대기 중인데 인터럽트를 올리지 않을 때(패치 0033이 없는 커널) 터치와 펜을 되살린다: 드라이버의 debugfs로 `dma_rx[1]`의 인터럽트 enable 비트를 지웠다가 다시 켠다. 리셋도 데몬 재시작도 없다. `-n`은 보고만 한다 |
 | [`linux/ithc-miss-test.sh`](linux/ithc-miss-test.sh) | THC가 RX 인터럽트를 일부러 놓치게 하고(누군가 화면을 만지는 동안 인터럽트 enable 비트를 지움) 인터럽트 수, 데몬 리포트, 상태를 매초 출력한 뒤 비트를 다시 켠다. 패치 0033을 시험한다 |
 | [`linux/le-legacy-oob.py`](linux/le-legacy-oob.py) | 커널 관리 소켓을 통한 LE legacy OOB 페어링: 상대의 16 B Temporary Key를 저장하고(`add-tk`), 페어링하고(`pair`), 키를 지운다(`clear`). 커널 패치 0023이 필요하다. `c1`은 트레이스의 Pairing Confirm에서 TK의 어느 바이트 순서가 맞는지 오프라인으로 가린다. `selftest`는 그 계산을 Core Specification 예제 데이터로 확인한다. Slim Pen 2의 커버 결합에 쓴다([pen-vendor-exchange.md](../docs/research/gaps/pen-vendor-exchange.ko.md) 2.5절). root로 실행한다 |

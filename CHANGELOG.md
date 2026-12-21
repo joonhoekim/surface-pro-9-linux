@@ -36,7 +36,7 @@ The `0.2.1` tag did not publish packages.
 
 - `sp9-digitizerd`: expire stale force confirmations so isolated signals cannot accumulate into a press or
   restart contact after release. In a hover-and-finger-tap replay, spurious contact samples fell from 1238 to 3;
-  residual raw-signal errors remain ([digitizer daemon](docs/digitizerd.md#15-hover-noise-and-stale-force-confirmations)).
+  residual raw-signal errors remain ([digitizer daemon](docs/digitizerd.md#hover-noise-and-stale-force-confirmations)).
 - `sp9-digitizerd`: smooth hover separately with an adaptive filter and resting-position lock, and do not
   extrapolate hover noise. Contact bypasses the hover filter; ink prediction is unchanged. Fixed-hover replay
   reduced the 95th percentile sample-to-sample motion from 0.482 mm to 0.020 mm; pointing feel is not yet verified.

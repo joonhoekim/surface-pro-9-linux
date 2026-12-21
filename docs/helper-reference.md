@@ -1,11 +1,53 @@
 # Device helper: reference
 
-The developer-side document of the [device helper](helper.md). For each feature it gives the kernel interface, the
-D-Bus properties and methods, the polkit action, the evidence and the verification status, and it covers the whole
-D-Bus API, the policy details, packaging and tests. The code is in [`helper/`](../helper/) (`sp9-helper-core`,
-`sp9-helperd`, `sp9-ctl`, the settings app `sp9-settings`).
+For [first use](helper.md#usage), start with the device helper guide. The code is in [`helper/`](../helper/)
+(`sp9-helper-core`, `sp9-helperd`, `sp9-ctl` and `sp9-settings`).
 
-Notation:
+- To change a setting, see [command examples](#command-examples) and [permissions](helper.md#permissions).
+- To check support, see [features and evidence](#features) and [what still needs testing](#still-to-verify-on-linux).
+- For a client or a package, see the [D-Bus API](#d-bus-api), [policy details](#policy-details),
+  [packaging](#packaging) and [tests](#tests).
+
+## Command examples
+
+These commands change settings independently. For the current values use `sp9-ctl status`.
+
+| Command | Effect and limits |
+|---|---|
+| `sp9-ctl limits set performance ac 30 50 28 64` | Override PL1, PL2, tau and EPP for one [profile](#profile-table) on AC (`dc` for battery). PL1 5–35 W, PL1 ≤ PL2 ≤ 60 W, tau 1–28 s, EPP 0–255 |
+| `sp9-ctl limits reset performance ac` | Restore that row |
+| `sp9-ctl follow off` | Stop applying RAPL and EPP on profile and power source changes. `sp9-ctl epp off` leaves just EPP to other writers |
+| `sp9-ctl skin-guard on` | Experimental, off by default. Lower PL1 at 47 °C in `balanced-performance` or 48 °C in `performance` (VTS1). Unverified |
+| `sp9-ctl fan allow on` | Allow experimental requests (off by default, administrator authentication). Then `sp9-ctl fan request 3500` requests 3500 rpm (1600–7500). Withdraw with `sp9-ctl fan release` |
+| `sp9-ctl psr off psr1` | As on Windows, off on AC and PSR1 on battery. `sp9-ctl psr default default` restores the driver default. Administrator authentication required |
+| `sp9-ctl iptsd 22 18 on` | Override activation and deactivation thresholds and ignore touch near the pen. `sp9-ctl iptsd preset` restores the preset |
+
+A [fan request](#fan-request-experimental) only starts a fan the SAM has stopped. It cannot change cooling
+under load. Check `FanRequestState` with `sp9-ctl fan` after 30 seconds. Suspend and a helper restart cancel the request.
+
+### Pen settings
+
+Read the [pen guide](helper.md#pen) before enabling haptics or replacing a bond. A changed
+[iptsd drop-in](#iptsd-drop-in) briefly interrupts touch and pen with iptsd. A running `sp9-digitizerd`
+takes the values without a restart.
+
+| Command | Effect and limits |
+|---|---|
+| `sp9-ctl pen zero-force off` | Disable writing without pressure (`on` enables it) |
+| `sp9-ctl pen zero-force 60 45` | Enable it and set enter and exit as percentages of the reference (1 ≤ exit < enter ≤ 150). Low values can join strokes or draw while hovering |
+| `sp9-ctl pen floor 4` | Report 4 % pressure in contact without force (0–50 %, default 3 %) |
+| `sp9-ctl pen zero-force reference learn` | Learn the reference from firm strokes after each start. A number fixes it |
+| `sp9-ctl pen predict 7.5` | Report a position 7.5 ms ahead (0–30 ms, `off` = 0, the default). Only [sp9-digitizerd](digitizerd-internals.md#13-position-prediction) supports prediction. Unverified through the helper |
+| `sp9-ctl pen intensity 160` | Set the strength as a byte (2–254). `sp9-ctl pen test` plays one click |
+| `sp9-ctl pen waveform pencil` | Choose the [waveform](#inking-waveform). Omit the name to see the current one and the list |
+| `sp9-ctl pen eraser-click off` | Disable the single click at eraser touch-down |
+| `sp9-ctl pen speed off` | Stop sending the pen state to the digitizer. Continuous vibration needs it |
+| `sp9-ctl pen full-scale 250` | Set the speed that gives 63 (50–2000 mm/s). `default` restores 300 mm/s, the Windows scale. Strength is independent |
+| `sp9-ctl pen dead-zone 15` | Report a valid speed of 0 below 15 mm/s, as on Windows (0–100 mm/s, default `off`) |
+
+## Features
+
+The table lists each kernel interface, D-Bus member, polkit action, source and Linux verification status.
 
 - Evidence levels are those of the research documents. **Confirmed** = confirmed by a measurement on Windows, by
   Windows' settings or by code; **inferred** = circumstantial evidence.
@@ -18,8 +60,6 @@ Notation:
   polkit action names are prefixed with `io.github.joonhoekim.opendevicehelper.sp9.`.
 - `power-thermal.md`, `battery-charging.md`, `display.md`, `input.md` and `typecover.md` are in
   `docs/research/control/`; `sam-platform.md`, `display-power.md` and `pen-touch.md` are in `docs/research/gaps/`.
-
-## Features
 
 | Feature | Kernel interface | D-Bus | polkit (default for an active local user) | Evidence | Status |
 |---|---|---|---|---|---|
@@ -42,7 +82,7 @@ Notation:
 | Touch off while the screen is off | `/sys/class/input/input*/inhibited` (name `IPTSD Virtual Touchscreen …`); the condition is eDP `dpms` = Off | `TouchOffWhenDisplayOff`, `TouchInhibited`; `SetTouchOffWhenDisplayOff(b)` | `touch` (yes) | Windows `SystemInputSuppressionEnabled=1` confirmed. Linux has no such policy (input.md 4, the part on touch while the screen is off). Power does not drop (Feature 9 is not used) | Partial: the setting switches on and off. Whether `inhibited` is set when the screen goes off is unverified, tested (fake) |
 | iptsd thresholds | `/etc/iptsd.d/zz-sp9-helper.conf` (`[Device] 045E:0C52`, `[Contacts] Activation/DeactivationThreshold`, `[Touchscreen] DisableOnStylus`). iptsd reads its configuration directory in name order, so this comes after the preset `surface-pro-9.conf`. On a change: a running sp9-digitizerd takes the values over D-Bus (`Touch.SetParams`) and is not restarted; otherwise `systemctl try-restart 'iptsd@*.service'` | `IptsdActivationThreshold`, `IptsdDeactivationThreshold`, `IptsdDisableOnStylus`; `SetIptsd(ddi)` | `touch` (yes) | iptsd `config-loader.hpp` (code). The right values have not been measured ([pen-touch.md](research/gaps/pen-touch.md) section 3) | Works (with iptsd): `iptsd 22 18 on` writes the drop-in, and iptsd restarts and reads that file; `iptsd preset` went back to the preset and restarted iptsd[^preset-version]. Handing the values to sp9-digitizerd is unverified |
 | Zero-force contact | `[DFT]` of the same drop-in `/etc/iptsd.d/zz-sp9-helper.conf`: `ZeroForceContact` (bool), `ZeroForceEnter` and `ZeroForceExit` (fractions of the reference), `ContactMinPressure` (fraction of the pressure range), `ZeroForceReference` (0 = learned). Read by iptsd with the patches of this repository and by sp9-digitizerd. On a change: a running sp9-digitizerd takes the values over D-Bus (`Pen.SetParams`); otherwise `systemctl try-restart 'iptsd@*.service'` | `Input.ZeroForceContact`, `ZeroForceEnter`, `ZeroForceExit`, `ContactMinPressure`, `ZeroForceReference`; `SetZeroForce(bdddd)` | `touch` (yes) | Captures of this device with the Slim Pen 2 (measured)[^zf-captures] | With sp9-digitizerd: works, `sp9-ctl pen zero-force` changes the daemon's value while the process stays the same (measured)[^zf-touch-1]. With iptsd: unverified through the helper. Tested (fake: ranges, the text of the drop-in, D-Bus round trip) |
-| Pen position prediction | `[Stylus] PredictionMs` of the same drop-in (ms, 0 = off). Only sp9-digitizerd reads it (iptsd has no such key). When the daemon is on the bus the value goes to it with `Pen.SetParams {PredictionMs}` and it is not restarted | `Input.PenPredictionMs`; `SetPenPrediction(d)` | `touch` (yes) | Values measured by replaying captures ([digitizerd.md](digitizerd.md) section 13) | Unverified (on the device), tested (fake: range, the text of the drop-in, D-Bus round trip, `helper.toml`) |
+| Pen position prediction | `[Stylus] PredictionMs` of the same drop-in (ms, 0 = off). Only sp9-digitizerd reads it (iptsd has no such key). When the daemon is on the bus the value goes to it with `Pen.SetParams {PredictionMs}` and it is not restarted | `Input.PenPredictionMs`; `SetPenPrediction(d)` | `touch` (yes) | Values measured by replaying captures ([digitizerd-internals.md section 13](digitizerd-internals.md#13-position-prediction)) | Unverified (on the device), tested (fake: range, the text of the drop-in, D-Bus round trip, `helper.toml`) |
 | Pen haptics | The pen's BLE hidraw (`045E:0C0F`, the Manual Trigger output of the Simple Haptic Controller inside the Stylus application). Start = the ordinal of the chosen waveform (`InkWaveform`)[^haptics-ordinals], stop = ordinal 2 with intensity 0xFE, test and eraser click = ordinal 3 (click). The intensity byte is `Intensity` (`Strength` in % = intensity x 100 / 127). The eraser end (`BTN_TOOL_RUBBER`) gets one click at touch-down and no start or stop. Inking: once on every `BTN_TOUCH` edge of `/dev/input/event*` (name `IPTSD Virtual Stylus`) | `Pen.Available`, `InkFeedback`, `Intensity`, `Strength`, `InkWaveform`, `InkWaveforms`, `EraserClick`; `SetInkFeedback(b)`, `SetIntensity(u)`, `SetStrength(d)`, `SetInkWaveform(s)`, `SetEraserClick(b)`, `TestPulse()` | `pen` (yes) | Reports: byte-identical to the capture posted in linux-surface #1066 (test); inking timing and values: confirmed from a Windows capture ([pen-vendor-exchange.md](research/gaps/pen-vendor-exchange.md) section 5). Strength = the intensity byte of Output 65, and no continuous waveform with the eraser end, only the click is felt: measured on Windows and Linux[^haptics-measured]. The waveforms applications use: Windows captures[^haptics-waveforms] | Works: with `pen ink on` the pen vibrates while drawing and stops on lift (observed). Strength: 30 % is not felt and 200 % is clearly stronger than 100 % (observed). Eraser click: one click at touch-down, as intended (observed). Unverified, tested (fake): choosing the waveform (the default changed from ink to brush; looking the ordinal up in the list), `pen test` |
 | Pen speed feedback | Feature 9 (63 B, FF00:C9) of the digitizer hidraw (`045E:0C52`): `8e a1` (display state, the 10-bit FastHostId), `8e a5` (pen feedback)[^a5-fields]. The speed comes from `ABS_X` and `ABS_Y` of the stylus evdev (in mm through the `EVIOCGABS` resolution), the range state from `BTN_TOOL_PEN` and `BTN_TOOL_RUBBER`. The FastHostId is in `/var/lib/sp9/pen-fast-host-id` | `SpeedFeedback`, `SpeedFullScale`, `DigitizerAvailable`; `SetSpeedFeedback(b)`, `SetSpeedFullScale(d)` (50–2000 mm/s, 0 = the default 300), `SpeedDeadZone`; `SetSpeedDeadZone(d)` (0–100 mm/s) | `pen` (yes) | Frame bytes: the frame format of pen-vendor-exchange.md 1.8; speed scale 63 = 300 mm/s (measured fit of the Windows values: one step about 4.74 mm/s, correlation 0.994), optional dead zone (about 15 mm/s). That the speed field switches the continuous waveforms on: measured and observed on Linux (section 1 there) | Works (with the earlier frames): the continuous waveform played with the helper alone (observed); after a resume the helper finds the digitizer's new node and sends again (measured)[^speed-resume]. Unverified, tested (fake): whether the continuous waveform plays with the revised frames (contact bit, no speed for hover and eraser, bytes 42 and 44, flags) and the scale of 300 mm/s; the dead zone; the case of an iptsd restart alone. The `8e a1` right after a resume works (measured)[^a1-resume] |
 | Cover coupling | The cover hidraw (`045E:09B0`, collection FFF4:0001): Feature 112 (bit 0010), Feature 86 (host address), Input 110 (pen ID, pen address, flags), Output 111 (pen ID, pen address, bit 0008, 16 B TK). The Bluetooth management socket (`HCI_CHANNEL_CONTROL`) and a raw HCI socket[^coupling-sockets]. BlueZ D-Bus: `Adapter1.Pairable`, `Device1.Paired`, `Bonded`, `Connected`, `Trusted`. Files: the pen bonds in `/var/lib/bluetooth/<host>/*/info` (read), `/var/lib/sp9/pen-coupling` (H per pen ID), `/etc/sp9/pen-coupling-prefix` (read, optional) | `AutoCouple`, `CoverAvailable`, `CoupleState`, `CoupleResult`, `CoupledAddress`; `SetAutoCouple(b)`, `Couple()`, `CoupleForce()` | `pen-couple` (auth_admin_keep) | Procedure: measured on Linux (pen-vendor-exchange.md section 2.5); coupling address: H of the pen XOR the host address (section 2.4 there), H learned from a bond on this host (measured: learned from the bond of an earlier coupling, then `pen couple --force` → `coupled`, and a restarted helper took H from its state file). Kernel patch 0023. The probe (key to the cover only, connection, encryption with the stored key): measured on Linux for a healthy bond. Why a bond must not be removed first: a failure on the device ("Cover coupling" below) | Works (measured with the helper): `pen couple` on a pen without a bond → `coupled` at the first attempt[^couple-counts]. `pen couple` on a bonded pen that is disconnected in the cover → probe → `connected` (2.2 s); the bond is unchanged and the pen's HID attaches. The same automatically. `pen couple` on a connected pen → `already-coupled`, and `--force` does not touch it either. Pairable is as it was after a coupling. A pen whose bond was removed, put into the cover with automatic coupling on → `coupled` (2 times)[^auto-couple-runs]. `CoupleForce()` on a pen without a bond on the host → `coupled` (once)[^couple-force-run]. Unverified, tested (fake)[^couple-unverified]: the guard on a link through the pen's private address, replacing a dead bond and `stale-bond` and `no-answer` of the probe, the path where address resolution cannot be switched off, bluetoothd not answering, the refusal under privacy, the growing interval after failures, `unsupported-kernel`, `coupling-unavailable`, H from the prefix file |
@@ -77,7 +117,7 @@ Notation:
     list cannot be read.
 [^haptics-measured]: Minimum 2, default 127, maximum 254.
     [pen-vendor-exchange.md](research/gaps/pen-vendor-exchange.md) 1.7 and 1.8.
-[^haptics-waveforms]: Of 230 continuous starts: brush 172, pencil 50, ink 3.
+[^haptics-waveforms]: Of 230 continuous starts in three captures, 172 were brush (OneNote), 50 pencil (Journal) and 3 ink.
 [^a5-fields]: Sequence number, attributes `4c`/`4e` (contact = bit 1), FastHostId, a mode byte, a byte that
     alternates 2 and 4, speed 0–63 or `ff`, flags; the values the Windows host sends (measured).
 [^speed-resume]: After a resume the digitizer has lost the FastHostId (Feature 115 `fe ff`) and its hidraw node
@@ -116,6 +156,11 @@ Left out:
   offer, the second was never seen in use (pen-vendor-exchange.md).
 - Refresh rate, VRR, the brightness curve, applying colour: the desktop's job.
 
+Only the compositor knows the scroll direction, so continuing a touchpad edge scroll with an external wheel
+event can reverse it ([Type Cover measurements](research/control/typecover.md), section 6.1).
+The helper uses existing kernel interfaces (sysfs, debugfs, efivarfs, hidraw, evdev and the SSAM character
+device). Only cover coupling also uses the Bluetooth management socket, a raw HCI socket and BlueZ over D-Bus.
+
 ## D-Bus API
 
 System bus name **`io.github.joonhoekim.OpenDeviceHelper1`**. It is the same name as the TB323FU helper's
@@ -142,8 +187,41 @@ An object is exported only when the device has the interface behind it: `Perform
 `Battery` (a battery or the cdev), `Display` (one of the i915 parameter, an eDP connector, the calibration).
 `Input`, `Pen` and `Diagnostics` are always there (the cover and the pen attach later).
 
-Errors: not authorized `AccessDenied`; out of range or unknown value `InvalidArgs`; no device or not allowed
-`NotSupported`; write failed `Failed`.
+D-Bus errors use the prefix `org.freedesktop.DBus.Error.` (for example, `org.freedesktop.DBus.Error.AccessDenied`).
+
+| Error | Meaning |
+|---|---|
+| `AccessDenied` | Authorization failed |
+| `InvalidArgs` | Unknown or out-of-range value |
+| `NotSupported` | Device absent or operation disabled |
+| `Failed` | Write failed |
+
+### Settings app
+
+Like the author's `tb323fu-settings`, the app has one page per object in `Features`. It checks
+`Device` (`surface-pro-9`) and warns if another device's helper owns the name. All clients use D-Bus only.
+The app calls `org.freedesktop.DBus.Properties.GetAll` on `PropertiesChanged`, on a name owner change and
+otherwise every 10 seconds. Writes allow interactive authorization (a separate polkit dialog).
+Errors under `org.freedesktop.DBus.Error` appear as toasts.
+
+| Page | Content |
+|---|---|
+| Performance | Profile selection, power source, switches for applying the profile's limits and EPP, current and target PL1, PL2, tau and EPP, editing one row of the table (within the range) and resetting it, the surface temperature guard (confirmation when switching on), the temperature list, fan rpm, the fan request (warning confirmation when allowing; the current request row shows whether the fan follows) |
+| Battery | Status, charge, power, health, cycles, adapter rating, smart charging state and the one-time release, UEFI battery limit (read only, with how to change it in the UEFI menu) |
+| Display | PSR policy per power source, the boot value, the driver state, creating the ICC profile and how to assign it in GNOME, KDE and colord |
+| Keyboard and touch | Keyboard backlight level (follows changes made with the key), ignoring touch while the screen is off, iptsd sensitivity presets (device preset 24/20, 20/16, 32/28, iptsd default 40/36) and ignoring touch near the pen |
+| Pen | Inking haptics, strength (%), texture (the inking waveform), eraser click, test, sending the pen speed, ignoring very slow movement (the dead zone of 15 mm/s), writing without pressure (the switch, enter and exit %, the lowest pressure, the reference signal shown), automatic pairing through the cover (confirmation when switching on), the last pairing result, pair now |
+| Diagnostics | Exporting a report, the path of the last report and opening its folder |
+| About | Device, model, helper and app versions, feature list, reloading the settings file |
+
+- Strings are English message IDs wrapped in `tr`/`trf`/`n_` and translated through a per-language table
+  (`src/i18n/ko.rs`). When the locale is not English (`en*`) the app is Korean (`SP9_SETTINGS_LANG=en|ko`
+  overrides).
+  A test checks that every message ID in the source has a Korean translation.
+- `--page NAME` (performance, battery, display, input, pen, diagnostics, about), `--maximized`, `--session`
+  (attaches to `sp9-helperd --session --fake` on the session bus).
+- The app ID and the names of the icon and the desktop file are
+  `io.github.joonhoekim.OpenDeviceHelper.SurfacePro9` (`helper/data/`).
 
 ## Policy details
 
@@ -185,6 +263,10 @@ A RAPL write puts the same values into every package zone (MSR, MMIO). The effec
     device.
 [^epp-sampling]: cpu0 EPP, sampled every 0.4 seconds.
 
+With `FollowProfile` and `EppEnabled` on, an EPP set by hand after those 5 seconds stays until the next
+profile or power source change. power-profiles-daemon does not write RAPL. After a gap of more than 10 seconds
+(suspend), the helper writes everything again.
+
 ### iptsd drop-in
 
 One file, `/etc/iptsd.d/zz-sp9-helper.conf`, holds the iptsd thresholds (`SetIptsd`), zero-force contact
@@ -201,7 +283,7 @@ configuration directory in name order, so the file comes after the preset.
   (the owner of `io.github.joonhoekim.Sp9Digitizer1`): when it is there, the helper calls `SetParams` on its
   `Pen` interface (the zero-force values and `PredictionMs`) and on its `Touch` interface (the thresholds and
   `DisableOnStylus`, with the built-in values where the helper sets none), and nothing is restarted: a restart
-  would replace the daemon's input devices ([digitizerd.md](digitizerd.md) section 6). When it is not there,
+  would replace the daemon's input devices ([digitizerd-internals.md section 6](digitizerd-internals.md#6-d-bus-service)). When it is not there,
   iptsd is restarted, and only if the file changed.
   At start-up the helper brings the file in line with the settings as well: the first start of a version that
   adds keys to the file restarts iptsd once.
@@ -234,6 +316,9 @@ ContactMinPressure = 0.03
 ZeroForceReference = 0
 ```
 
+The default pressure floor of 3 % approximates the lowest Windows reading (37/1024). With enter/exit at 50/35,
+8 seconds of small, light handwriting produced 4 strokes where the Slim Pen 2 reported force in 23.
+
 ### Inking waveform
 
 - `pen.ink_waveform` (default `brush`). Name → waveform usage (page 0x0E): ink 0x100B, pencil 0x100C, marker
@@ -245,6 +330,21 @@ ZeroForceReference = 0
   from this pen (9, 10, 11, 12, 13, 15).
 - A settings file without the key gets `brush` (the waveform used to be ink always). A name outside the list in
   the file changes only that value to `brush`, with a warning (the other settings are read as they are).
+
+Windows' continuous strength slider gives intensity = percentage × 2.54 (2, 104, 127 and 254 observed).
+The helper maps `pen strength P` to `round(127 × P / 100)` and limits the result to 2–254.
+With `pen intensity N`, supply the byte directly. The CLI rejects values outside 2–254 and the helper clamps
+values read from the settings file.
+
+At equal speed and strength, brush felt stronger than ink or pencil. Seven combinations of frames and waveforms were tried on the
+eraser end. Only the click was felt, so nothing is sent to the pen while rubbing or on lift.
+
+**Application effects (planned).** On Windows `dwm.exe` writes report 65 when an application requests haptics.
+The pen takes an ordinal, intensity, repeat count and cutoff. A proposed D-Bus method `PlayEffect(kind)`
+would map effect names to write sequences. A Bluetooth trace shows bursts of 1–3 writes and groups about 6 ms
+apart with truncated values. A [later capture](research/gaps/pen-vendor-exchange.md) (section 5) shows one
+start and one stop per stroke. Still open on Linux are the timing of 6 ms writes at the BlueZ connection
+interval and how to handle a disconnected pen (idle disconnect after about 52 s on Windows, 50–80 s on Linux).
 
 ### Pen speed feedback
 
@@ -343,7 +443,19 @@ The messages:
   `pen.speed_full_scale = N is no longer used …` to the journal at start-up and drops the key the next time it
   saves the file.
 
+A second helper exits before writing to any device if it cannot acquire the bus name. A busy digitizer lock
+produces one journal entry and leaves inking haptics available.
+
+Windows sends every frame (134/s). Running the helper's estimator on Windows Raw Input reproduced the
+Windows values exactly at 300 mm/s. The old `pen full-scale` and `pen strength` shared the discarded key.
+Set `pen full-scale N` again if needed. `intensity` survives the change.
+
 ### Cover coupling
+
+To connect a pen, follow the [pen guide](helper.md#pen). To interpret `CoupleResult`, jump to
+[coupling results](#coupling-results).
+
+#### How the helper connects a pen
 
 One thread (`couple.rs`) does it. With `pen.auto_couple` off and no manual request it opens neither the cover
 node nor a socket. It runs only on the real device on the system bus.
@@ -443,7 +555,9 @@ node nor a socket. It runs only on the real device on the system bus.
    (`cover::retry_after`) and the coupling is tried again. Automatic announcements inside that interval are
    skipped; a request goes ahead at once.
 
-Design choices and their basis (kernel v7.3.4 `net/bluetooth`, BlueZ 5.87):
+#### Why the helper uses these interfaces
+
+The analysis below uses the kernel’s `net/bluetooth` at v7.3.4 and BlueZ 5.87.
 
 - **The connection is made with Create Connection on a raw HCI socket.** Every way of letting the kernel connect
   waits for a scan to report the device's advertisement first: `pair_device()` in `mgmt.c` and
@@ -599,6 +713,32 @@ Design choices and their basis (kernel v7.3.4 `net/bluetooth`, BlueZ 5.87):
 Addresses and keys: D-Bus and the journal get only the last byte of an address (`cover::mask_addr`). Outside the
 process the TK goes only to the kernel and to the cover.
 
+### Coupling results
+
+Read `CoupleResult` after [coupling](helper.md#pen). The journal omits keys and whole addresses.
+
+| Result | What to check |
+|---|---|
+| `no-cover`, `no-pen`, `bluetooth-off` | Attach the cover and seat the pen. At boot `bluetooth-off` clears when the adapter powers up and the helper writes the host address. The cover then announces a seated pen. After resume, repeat the request if it came back `no-pen` (observed once) |
+| `unsupported-kernel` | Kernel patch 0023 is missing |
+| `coupling-unavailable` | No coupling address. Pair by holding the tail button, or couple once on Windows and import the bond with `tools/linux/pen-bond-from-windows.py`. The optional prefix file takes 32 hex digits |
+| `coupled-no-hid` | Check for HID on the next reconnection. If still missing, `sudo systemctl restart bluetooth` briefly disconnects other devices. To restart only in this case, set `couple_restart_bluetooth = true` under `[pen]` in `helper.toml` |
+| `no-answer`, `stale-bond` | A probe with no answer keeps the bond. With a proven encryption failure the next announcement triggers replacement. A failed pairing alone proves nothing |
+| `failed: …` | Check the reason. The helper refuses a new request for 15 seconds after coupling and skips automatic attempts for 60 seconds. After two failed rounds a removed bond is lost |
+
+Repeated refusals give `failed: the pen refused the pairing`. If every round uses a resolved address,
+the result is `failed: the pen only answers from its private address…` (tested with fakes only).
+
+**Multiple systems.** The pen keeps one bond per host address. Coupling on another installation replaces the
+keys, including the IRK. Linux can then miss the advertising and never see an encryption failure.
+After coupling on Ubuntu the probe on NixOS logged `the link went down again without an encryption failure`
+and `no answer: nothing is known, the bond is kept`. Automatic replacement remains unverified. After Debian
+on an SD card (`--force`, `coupled`), NixOS got `no-answer` and recovered with `--force`. A fresh Arch installation
+had no bond and got `coupled-no-hid` with plain `pen couple`. NixOS then needed `--force` again.
+
+The [handover and address measurements](research/gaps/pen-vendor-exchange.md) are in sections 2.8 and 2.9.
+Both fresh and unused keys worked, including a retry with the same key 35 s after a deliberate pairing failure.
+
 ### Skin temperature guard (experimental)
 
 - Setpoint and the PL1 it first drops to, as measured on Windows: `balanced-performance` 47 °C / 23 W, `performance`
@@ -652,6 +792,12 @@ When iptsd restarts and creates a new device, the next step picks the new device
 
 ## Packaging
 
+From `helper/`, `PREFIX=/usr DESTDIR=$pkgdir ./install.sh` stages files without touching the running system.
+The live installer loads `surface_aggregator_cdev` now and at boot. It also installs `sp9-digitizerd`,
+`sp9-digitizer-replay`, the unit, D-Bus policy and `uinput` in `modules-load.d` (NixOS
+`touch.daemon = "digitizerd"`, or `digitizerd.package` for installation only).
+Diagnostics use `tools/linux/post-install-check.sh` and ICC generation uses `tools/sdc-blob.py` (python3).
+
 | File | `install.sh` (PREFIX=/usr/local) | PREFIX=/usr | NixOS (`nix/helper.nix`) |
 |---|---|---|---|
 | `sp9-helperd` | `/usr/local/libexec/` | `/usr/libexec/` | `$out/libexec/` |
@@ -671,6 +817,23 @@ has `ProtectSystem=strict` and writes only to `/sys`, `/etc/sp9` (ConfigurationD
 On NixOS with `/etc` as a read-only overlay the iptsd drop-in cannot be written.
 
 ## Tests
+
+```sh
+cd helper
+cargo test                                                   # unit tests on fake backends + D-Bus round trips (TCP p2p, polkit skipped)
+cargo test -p sp9-settings                                   # settings app: property decoding, missing translations (needs the GTK development files)
+cargo check --target x86_64-unknown-linux-gnu --workspace    # includes the Linux-only code (ioctl, evdev)
+sp9-helperd --session --no-polkit --fake                     # a fake device on the session bus, for front-end work
+```
+
+On a Windows host zbus builds only with the `stable-x86_64-pc-windows-gnu` toolchain and MinGW (`dlltool`, `as`)
+in PATH.
+For the settings app, install `mingw-w64-ucrt-x86_64-{gtk4,libadwaita,pkgconf,gcc}` from MSYS2 UCRT64, put
+`C:\msys64\ucrt64\bin` at the front of PATH and set `PKG_CONFIG_PATH` to `C:\msys64\ucrt64\lib\pkgconfig`; then
+`cargo clippy -p sp9-settings` and `cargo test -p sp9-settings` work and the app starts (there is no D-Bus, so it
+shows the "helper service is not running" screen).
+`SP9_SYSFS_ROOT` redirects every device path to a fake tree, `SP9_CONFIG` the settings file, and `SP9_STATE_DIR`,
+`SP9_DATA_DIR` and `SP9_PYTHON` the state and script locations and the Python interpreter.
 
 | Test | Covers | Runs on |
 |---|---|---|

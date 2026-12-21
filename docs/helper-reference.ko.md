@@ -1,11 +1,53 @@
-<!-- source-blob: 3dcd538fce86 -->
+<!-- source-blob: 251549bee2e6 -->
 # 기기 도우미: 참조
 
-[기기 도우미](helper.ko.md)의 개발자 쪽 문서다. 기능마다 커널 인터페이스, D-Bus 속성과 메서드, polkit 동작, 근거, 검증 상태를 적고,
-D-Bus API 전체, 정책 세부, 패키징, 시험을 다룬다. 코드는 [`helper/`](../helper/)에 있다(`sp9-helper-core`,
-`sp9-helperd`, `sp9-ctl`, 설정 앱 `sp9-settings`).
+처음 쓸 때는 [기기 도우미 사용법](helper.ko.md#사용)부터 본다. 코드는 [`helper/`](../helper/)에 있다
+(`sp9-helper-core`, `sp9-helperd`, `sp9-ctl`, `sp9-settings`).
 
-표기:
+- 설정을 바꾸려면 [명령 예시](#명령-예시)와 [권한](helper.ko.md#권한)을 본다.
+- 지원 범위는 [기능별 근거와 검증 상태](#기능), [리눅스에서 아직 확인할 것](#리눅스에서-아직-확인할-것)에 있다.
+- 클라이언트나 패키지를 만들 때는 [D-Bus API](#d-bus-api), [정책 세부](#정책-세부),
+  [패키징](#패키징), [시험](#시험)을 본다.
+
+## 명령 예시
+
+각 예시는 별개다. 현재 값은 `sp9-ctl status`로 확인한다.
+
+| 명령 | 동작과 범위 |
+|---|---|
+| `sp9-ctl limits set performance ac 30 50 28 64` | AC 전원에서 쓸 [프로필](#프로필-표) 하나의 PL1, PL2, tau, EPP를 바꾼다. 배터리는 `dc`로 지정한다. PL1 5–35 W, PL1 ≤ PL2 ≤ 60 W, tau 1–28 s, EPP 0–255 |
+| `sp9-ctl limits reset performance ac` | 해당 행을 기본값으로 되돌린다 |
+| `sp9-ctl follow off` | 프로필이나 전원이 바뀌어도 RAPL과 EPP를 적용하지 않는다. EPP만 다른 프로그램에 맡기려면 `sp9-ctl epp off`를 쓴다 |
+| `sp9-ctl skin-guard on` | 기본으로 꺼진 실험 기능이다. 표면 온도(VTS1)가 `balanced-performance`에서 47 °C, `performance`에서 48 °C에 이르면 PL1을 낮춘다. 기기에서 미확인 |
+| `sp9-ctl fan allow on` | 기본으로 꺼진 실험 기능인 팬 요청을 허용한다(관리자 인증). 그 뒤 `sp9-ctl fan request 3500`으로 3500 rpm을 요청한다(1600–7500). `sp9-ctl fan release`로 철회한다 |
+| `sp9-ctl psr off psr1` | 윈도우처럼 AC에서 PSR을 끄고 배터리에서 PSR1을 쓴다. `sp9-ctl psr default default`로 드라이버 기본값을 복원한다. 관리자 인증 필요 |
+| `sp9-ctl iptsd 22 18 on` | 터치 활성화·비활성화 임계값을 바꾸고 펜이 가까우면 터치를 무시한다. `sp9-ctl iptsd preset`으로 프리셋을 복원한다 |
+
+[팬 요청](#팬-요청실험)은 SAM이 멈춘 팬만 돌릴 수 있다. 부하가 걸려 SAM이 팬을 돌릴 때는 냉각을 조절할 수 없다.
+30초 뒤 `sp9-ctl fan`으로 `FanRequestState`를 확인한다. 절전에 들어가거나 도우미를 다시 시작하면 요청이 취소된다.
+
+### 펜 설정
+
+햅틱을 켜거나 본딩을 바꾸기 전에 [펜 사용법](helper.ko.md#펜)을 읽는다. iptsd를 쓰면
+[드롭인](#iptsd-드롭인)이 바뀔 때 터치와 펜이 잠시 멈춘다. `sp9-digitizerd`는 실행 중에 값을 바로 적용한다.
+
+| 명령 | 동작과 범위 |
+|---|---|
+| `sp9-ctl pen zero-force off` | 힘 없이 쓰기를 끈다(`on`으로 켠다) |
+| `sp9-ctl pen zero-force 60 45` | 힘 없이 쓰기를 켜고 접촉 시작·종료 임계값을 기준 신호의 백분율로 정한다(1 ≤ 종료 < 시작 ≤ 150). 너무 낮으면 획이 이어지거나 펜을 띄워도 그려질 수 있다 |
+| `sp9-ctl pen floor 4` | 힘 없이 닿았을 때 압력 범위의 4 %를 보고한다(0–50 %, 기본값 3 %) |
+| `sp9-ctl pen zero-force reference learn` | 데몬이 시작할 때마다 힘을 주어 쓴 획에서 기준 신호를 학습한다. 숫자를 주면 고정된다 |
+| `sp9-ctl pen predict 7.5` | 7.5 ms 뒤의 위치를 보고한다(0–30 ms, 기본값 `off` = 0). [sp9-digitizerd](digitizerd-internals.ko.md#13-위치-예측)만 지원한다(13절). 도우미를 통한 동작은 미확인 |
+| `sp9-ctl pen intensity 160` | 세기를 바이트 값으로 지정한다(2–254). `sp9-ctl pen test`로 한 번 진동시킨다 |
+| `sp9-ctl pen waveform pencil` | [필기 파형](#잉킹-파형)을 고른다. 이름을 생략하면 현재 파형과 목록이 나온다 |
+| `sp9-ctl pen eraser-click off` | 지우개 끝이 닿을 때 한 번 울리는 진동을 끈다 |
+| `sp9-ctl pen speed off` | 디지타이저에 펜 상태를 보내지 않는다. 연속 진동이 멈춘다 |
+| `sp9-ctl pen full-scale 250` | 최댓값 63에 해당하는 속도를 정한다(50–2000 mm/s). `default`로 윈도우와 같은 300 mm/s로 되돌린다. 진동 세기와는 별개다 |
+| `sp9-ctl pen dead-zone 15` | 윈도우처럼 15 mm/s 미만의 속도는 유효한 값 0으로 보낸다(0–100 mm/s, 기본값 `off`) |
+
+## 기능
+
+표에는 기능별 커널 인터페이스, D-Bus 속성과 메서드, polkit 동작, 근거, 리눅스 검증 상태를 정리했다.
 
 - 근거 등급은 조사 기록의 것을 따른다. **확인됨** = 윈도우에서의 측정, 윈도우의 설정 또는 코드로 확인함,
   **추정** = 정황 근거.
@@ -18,8 +60,6 @@ D-Bus API 전체, 정책 세부, 패키징, 시험을 다룬다. 코드는 [`hel
   polkit 동작 이름 앞에는 `io.github.joonhoekim.opendevicehelper.sp9.`가 붙는다.
 - `power-thermal.md`, `battery-charging.md`, `display.md`, `input.md`, `typecover.md`는
   `docs/research/control/`에, `sam-platform.md`, `display-power.md`, `pen-touch.md`는 `docs/research/gaps/`에 있다.
-
-## 기능
 
 | 기능 | 커널 인터페이스 | D-Bus | polkit (활성 로컬 사용자의 기본값) | 근거 | 상태 |
 |---|---|---|---|---|---|
@@ -42,7 +82,7 @@ D-Bus API 전체, 정책 세부, 패키징, 시험을 다룬다. 코드는 [`hel
 | 화면이 꺼진 동안 터치 끄기 | `/sys/class/input/input*/inhibited` (이름 `IPTSD Virtual Touchscreen …`); 조건은 eDP `dpms` = Off | `TouchOffWhenDisplayOff`, `TouchInhibited`; `SetTouchOffWhenDisplayOff(b)` | `touch` (yes) | 윈도우 `SystemInputSuppressionEnabled=1` 확인됨. 리눅스에는 그런 정책이 없다(input.md 4의 화면이 꺼진 동안의 터치 부분). 전력은 줄지 않는다(Feature 9를 쓰지 않는다) | 부분 동작: 설정이 켜지고 꺼진다. 화면이 꺼질 때 `inhibited`가 설정되는지는 미확인, 시험됨(가짜) |
 | iptsd 문턱값 | `/etc/iptsd.d/zz-sp9-helper.conf` (`[Device] 045E:0C52`, `[Contacts] Activation/DeactivationThreshold`, `[Touchscreen] DisableOnStylus`). iptsd는 설정 디렉터리를 이름순으로 읽으므로 이 파일은 프리셋 `surface-pro-9.conf` 뒤에 온다. 바뀌면: 돌고 있는 sp9-digitizerd는 D-Bus로 값을 받고(`Touch.SetParams`) 다시 시작하지 않는다. 그렇지 않으면 `systemctl try-restart 'iptsd@*.service'` | `IptsdActivationThreshold`, `IptsdDeactivationThreshold`, `IptsdDisableOnStylus`; `SetIptsd(ddi)` | `touch` (yes) | iptsd `config-loader.hpp`(코드). 알맞은 값은 측정하지 않았다([pen-touch.md](research/gaps/pen-touch.ko.md) 3절) | 동작(iptsd와): `iptsd 22 18 on`이 드롭인을 쓰고, iptsd가 다시 시작해 그 파일을 읽는다. `iptsd preset`은 프리셋으로 돌아가고 iptsd를 다시 시작했다[^preset-version]. sp9-digitizerd에 값을 넘기는 것은 미확인 |
 | 힘 없이 쓰기(zero-force contact) | 같은 드롭인 `/etc/iptsd.d/zz-sp9-helper.conf`의 `[DFT]`: `ZeroForceContact` (bool), `ZeroForceEnter`와 `ZeroForceExit` (기준에 대한 비율), `ContactMinPressure` (압력 범위에 대한 비율), `ZeroForceReference` (0 = 학습). 이 저장소의 패치를 넣은 iptsd와 sp9-digitizerd가 읽는다. 바뀌면: 돌고 있는 sp9-digitizerd는 D-Bus로 값을 받는다(`Pen.SetParams`). 그렇지 않으면 `systemctl try-restart 'iptsd@*.service'` | `Input.ZeroForceContact`, `ZeroForceEnter`, `ZeroForceExit`, `ContactMinPressure`, `ZeroForceReference`; `SetZeroForce(bdddd)` | `touch` (yes) | 이 기기에서 Slim Pen 2로 잡은 캡처(측정)[^zf-captures] | sp9-digitizerd와: 동작, `sp9-ctl pen zero-force`가 프로세스는 그대로인 채 데몬의 값을 바꾼다(측정)[^zf-touch-1]. iptsd와: 도우미를 통해서는 미확인. 시험됨(가짜: 범위, 드롭인의 글, D-Bus 왕복) |
-| 펜 위치 예측 | 같은 드롭인의 `[Stylus] PredictionMs` (ms, 0 = 끔). sp9-digitizerd만 읽는다(iptsd에는 이 키가 없다). 데몬이 버스에 있으면 값은 `Pen.SetParams {PredictionMs}`로 데몬에 가고 데몬은 다시 시작하지 않는다 | `Input.PenPredictionMs`; `SetPenPrediction(d)` | `touch` (yes) | 캡처를 재생해 측정한 값([digitizerd.md](digitizerd.ko.md) 13절) | 미확인(기기에서), 시험됨(가짜: 범위, 드롭인의 글, D-Bus 왕복, `helper.toml`) |
+| 펜 위치 예측 | 같은 드롭인의 `[Stylus] PredictionMs` (ms, 0 = 끔). sp9-digitizerd만 읽는다(iptsd에는 이 키가 없다). 데몬이 버스에 있으면 값은 `Pen.SetParams {PredictionMs}`로 데몬에 가고 데몬은 다시 시작하지 않는다 | `Input.PenPredictionMs`; `SetPenPrediction(d)` | `touch` (yes) | 캡처를 재생해 측정한 값([digitizerd-internals.md 13절](digitizerd-internals.ko.md#13-위치-예측)) | 미확인(기기에서), 시험됨(가짜: 범위, 드롭인의 글, D-Bus 왕복, `helper.toml`) |
 | 펜 햅틱 | 펜의 BLE hidraw (`045E:0C0F`, Stylus 애플리케이션 안 Simple Haptic Controller의 Manual Trigger 출력). 시작 = 고른 파형의 서수(`InkWaveform`)[^haptics-ordinals], 정지 = 세기 0xFE의 서수 2, 시험과 지우개 클릭 = 서수 3(click). 세기 바이트는 `Intensity`다(`Strength`의 % = 세기 x 100 / 127). 지우개 끝(`BTN_TOOL_RUBBER`)은 닿을 때 클릭 한 번을 받고 시작이나 정지는 받지 않는다. 잉킹: `/dev/input/event*`(이름 `IPTSD Virtual Stylus`)의 `BTN_TOUCH` 경계마다 한 번 | `Pen.Available`, `InkFeedback`, `Intensity`, `Strength`, `InkWaveform`, `InkWaveforms`, `EraserClick`; `SetInkFeedback(b)`, `SetIntensity(u)`, `SetStrength(d)`, `SetInkWaveform(s)`, `SetEraserClick(b)`, `TestPulse()` | `pen` (yes) | 리포트: linux-surface #1066에 올라온 캡처와 바이트 단위로 같음(시험). 잉킹 시점과 값: 윈도우 캡처로 확인됨([pen-vendor-exchange.md](research/gaps/pen-vendor-exchange.ko.md) 5절). 세기 = Output 65의 세기 바이트이고, 지우개 끝에서는 연속 파형이 없고 클릭만 느껴진다: 윈도우와 리눅스에서 측정[^haptics-measured]. 앱이 쓰는 파형: 윈도우 캡처[^haptics-waveforms] | 동작: `pen ink on`이면 긋는 동안 펜이 진동하고 떼면 멈춘다(관찰). 세기: 30 %는 느껴지지 않고 200 %는 100 %보다 뚜렷이 세다(관찰). 지우개 클릭: 뜻한 대로 닿을 때 한 번(관찰). 미확인, 시험됨(가짜): 파형 고르기(기본값이 ink에서 brush로 바뀌었다. 목록에서 서수 찾기), `pen test` |
 | 펜 속도 피드백 | 디지타이저 hidraw(`045E:0C52`)의 Feature 9 (63 B, FF00:C9): `8e a1` (화면 상태, 10비트 FastHostId), `8e a5` (펜 피드백)[^a5-fields]. 속도는 스타일러스 evdev의 `ABS_X`와 `ABS_Y`에서(`EVIOCGABS` 해상도로 mm 단위), 범위 상태는 `BTN_TOOL_PEN`과 `BTN_TOOL_RUBBER`에서 얻는다. FastHostId는 `/var/lib/sp9/pen-fast-host-id`에 있다 | `SpeedFeedback`, `SpeedFullScale`, `DigitizerAvailable`; `SetSpeedFeedback(b)`, `SetSpeedFullScale(d)` (50–2000 mm/s, 0 = 기본값 300), `SpeedDeadZone`; `SetSpeedDeadZone(d)` (0–100 mm/s) | `pen` (yes) | 프레임 바이트: pen-vendor-exchange.md 1.8의 프레임 형식. 속도 배율 63 = 300 mm/s(윈도우 값에 맞춘 측정: 한 단계 약 4.74 mm/s, 상관 0.994), 선택적 불감대(약 15 mm/s). 속도 필드가 연속 파형을 켠다는 것: 리눅스에서 측정 + 관찰(그 문서 1절) | 동작(이전 프레임으로): 도우미만으로 연속 파형이 났다(관찰). 복귀 뒤 도우미가 디지타이저의 새 노드를 찾아 다시 보낸다(측정)[^speed-resume]. 미확인, 시험됨(가짜): 고친 프레임(접촉 비트, 호버와 지우개에는 속도 없음, 바이트 42와 44, 플래그)과 300 mm/s 배율로 연속 파형이 나는지, 불감대, iptsd만 다시 시작한 경우. 복귀 직후의 `8e a1`은 동작(측정)[^a1-resume] |
 | 커버 결합 | 커버 hidraw (`045E:09B0`, 컬렉션 FFF4:0001): Feature 112 (비트 0010), Feature 86 (호스트 주소), Input 110 (펜 ID, 펜 주소, 플래그), Output 111 (펜 ID, 펜 주소, 비트 0008, 16 B TK). 블루투스 관리 소켓(`HCI_CHANNEL_CONTROL`)과 raw HCI 소켓[^coupling-sockets]. BlueZ D-Bus: `Adapter1.Pairable`, `Device1.Paired`, `Bonded`, `Connected`, `Trusted`. 파일: `/var/lib/bluetooth/<host>/*/info`의 펜 본딩(읽기), `/var/lib/sp9/pen-coupling` (펜 ID마다 H), `/etc/sp9/pen-coupling-prefix` (읽기, 선택) | `AutoCouple`, `CoverAvailable`, `CoupleState`, `CoupleResult`, `CoupledAddress`; `SetAutoCouple(b)`, `Couple()`, `CoupleForce()` | `pen-couple` (auth_admin_keep) | 절차: 리눅스에서 측정(pen-vendor-exchange.md 2.5절). 결합 주소: 펜의 H XOR 호스트 주소(그 문서 2.4절)이고, H는 이 호스트의 본딩에서 학습한다(측정: 앞선 결합의 본딩에서 학습한 뒤 `pen couple --force` → `coupled`, 다시 시작한 도우미는 상태 파일에서 H를 가져왔다). 커널 패치 0023. 프로브(키는 커버에만, 연결, 저장된 키로 암호화): 건강한 본딩에 대해 리눅스에서 측정. 본딩을 먼저 지우면 안 되는 이유: 기기에서의 실패(아래 "커버 결합") | 동작(도우미로 측정): 본딩이 없는 펜에 `pen couple` → 첫 시도에 `coupled`[^couple-counts]. 본딩됐고 커버 안에서 연결이 끊긴 펜에 `pen couple` → 프로브 → `connected` (2.2 s). 본딩은 그대로이고 펜의 HID가 붙는다. 자동으로도 같다. 연결된 펜에 `pen couple` → `already-coupled`, `--force`도 건드리지 않는다. 결합 뒤 Pairable은 원래대로다. 본딩을 지운 펜을 자동 결합을 켠 채 커버에 넣으면 → `coupled` (2번)[^auto-couple-runs]. 호스트에 본딩이 없는 펜에 `CoupleForce()` → `coupled` (한 번)[^couple-force-run]. 미확인, 시험됨(가짜)[^couple-unverified]: 펜의 사설 주소를 거친 링크에서의 가드, 죽은 본딩 바꾸기와 프로브의 `stale-bond`, `no-answer`, 주소 해석을 끌 수 없을 때의 경로, bluetoothd 무응답, 프라이버시 설정에서의 거절, 실패 뒤 늘어나는 간격, `unsupported-kernel`, `coupling-unavailable`, 프리픽스 파일에서 얻은 H |
@@ -75,7 +115,7 @@ D-Bus API 전체, 정책 세부, 패키징, 시험을 다룬다. 코드는 [`hel
     파형 usage 0x100B–0x1011로 찾고, 목록을 읽을 수 없으면 이 고정 서수를 쓴다.
 [^haptics-measured]: 최소 2, 기본 127, 최대 254.
     [pen-vendor-exchange.md](research/gaps/pen-vendor-exchange.ko.md) 1.7과 1.8.
-[^haptics-waveforms]: 연속 파형 시작 230번 중 brush 172, pencil 50, ink 3.
+[^haptics-waveforms]: 캡처 세 개에서 연속 파형 시작 230번 중 brush 172번(OneNote), pencil 50번(Journal), ink 3번이었다.
 [^a5-fields]: 순번, 속성 `4c`/`4e` (접촉 = 비트 1), FastHostId, 모드 바이트, 2와 4를 번갈아 갖는 바이트,
     속도 0–63 또는 `ff`, 플래그. 윈도우 호스트가 보내는 값이다(측정).
 [^speed-resume]: 복귀 뒤 디지타이저는 FastHostId를 잃었고(Feature 115 `fe ff`) hidraw 노드도 새것이다.
@@ -113,6 +153,11 @@ D-Bus API 전체, 정책 세부, 패키징, 시험을 다룬다. 코드는 [`hel
   오퍼이고, 뒤의 것은 쓰이는 것을 본 적이 없다(pen-vendor-exchange.md).
 - 주사율, VRR, 밝기 곡선, 색 적용: 데스크톱의 몫이다.
 
+터치패드 스크롤 방향은 컴포지터만 안다. 가장자리 스크롤을 외부에서 만든 휠 이벤트로 이어 가면 방향이
+달라질 수 있다([Type Cover 측정](research/control/typecover.ko.md) 6.1절).
+도우미는 기존 커널 인터페이스(sysfs, debugfs, efivarfs, hidraw, evdev, SSAM 문자 장치)를 쓴다.
+커버 결합에만 블루투스 관리 소켓, raw HCI 소켓, BlueZ의 D-Bus 인터페이스를 추가로 쓴다.
+
 ## D-Bus API
 
 시스템 버스 이름은 **`io.github.joonhoekim.OpenDeviceHelper1`**이다. TB323FU 도우미(공개 저장소 `tb323fu-linux`)와
@@ -139,8 +184,41 @@ D-Bus API 전체, 정책 세부, 패키징, 시험을 다룬다. 코드는 [`hel
 `Battery`(배터리 또는 cdev), `Display`(i915 매개변수, eDP 커넥터, 보정값 중 하나).
 `Input`, `Pen`, `Diagnostics`는 늘 있다(커버와 펜은 나중에 붙는다).
 
-오류: 권한 없음 `AccessDenied`, 범위 밖이거나 모르는 값 `InvalidArgs`, 장치가 없거나 허용되지 않음
-`NotSupported`, 쓰기 실패 `Failed`.
+D-Bus 오류 이름은 `org.freedesktop.DBus.Error.`로 시작한다(예시 `org.freedesktop.DBus.Error.AccessDenied`).
+
+| 오류 | 의미 |
+|---|---|
+| `AccessDenied` | 권한 없음 |
+| `InvalidArgs` | 알 수 없거나 범위를 벗어난 값 |
+| `NotSupported` | 장치가 없거나 동작이 허용되지 않음 |
+| `Failed` | 쓰기 실패 |
+
+### 설정 앱
+
+같은 개발자의 `tb323fu-settings`처럼 `Features`에 있는 객체마다 페이지 하나를 보인다. `Device`
+(`surface-pro-9`)를 확인해 다른 기기의 도우미가 버스 이름을 쓰고 있으면 알린다. 모든 클라이언트는 D-Bus만 쓴다.
+앱은 `PropertiesChanged`를 받거나 버스 이름 소유자가 바뀌면 즉시, 그 밖에는 10초마다
+`org.freedesktop.DBus.Properties.GetAll`을 호출한다. 값을 바꿀 때는 대화형 인증을 허용한다
+(별도 polkit 대화상자). `org.freedesktop.DBus.Error` 오류는 토스트로 표시한다.
+
+| 페이지 | 내용 |
+|---|---|
+| 성능 | 프로필 선택, 전원, 프로필의 한도와 EPP 적용 스위치, 현재와 목표 PL1, PL2, tau, EPP, 표의 한 행 고치기(범위 안에서)와 되돌리기, 표면 온도 보호(켤 때 확인), 온도 목록, 팬 rpm, 팬 요청(허용할 때 경고 확인. 현재 요청 행에 팬이 따라오는지 보인다) |
+| 배터리 | 상태, 충전량, 전력, 배터리 상태, 사이클, 어댑터 정격, 스마트 충전 상태와 한 번 해제, UEFI 배터리 제한(읽기만, UEFI 메뉴에서 바꾸는 법과 함께) |
+| 디스플레이 | 전원별 PSR 정책, 부팅 값, 드라이버 상태, ICC 프로필 만들기와 GNOME, KDE, colord에서 지정하는 법 |
+| 키보드와 터치 | 키보드 백라이트 단계(키로 바꾼 것을 따라간다), 화면이 꺼져 있을 때 터치 무시, iptsd 감도 프리셋(기기 프리셋 24/20, 20/16, 32/28, iptsd 기본값 40/36), 펜이 가까우면 터치 무시 |
+| 펜 | 필기 햅틱, 세기(%), 질감(필기 파형), 지우개 딸깍, 시험, 펜 속도 보내기, 아주 느린 움직임 무시(15 mm/s의 불감대), 힘 없이 쓰기(스위치, 진입·이탈 %, 가장 약한 압력, 기준 신호 표시), 커버를 통한 자동 페어링(켤 때 확인), 마지막 페어링 결과, 지금 페어링 |
+| 진단 | 보고서 내보내기, 마지막 보고서의 경로와 그 폴더 열기 |
+| 정보 | 기기, 모델, 도우미와 앱 버전, 기능 목록, 설정 파일 다시 읽기 |
+
+- 문자열은 `tr`/`trf`/`n_`로 감싼 영어 메시지 ID이고 언어별 표(`src/i18n/ko.rs`)로 번역된다.
+  로캘이 영어(`en*`)가 아니면 앱은 한국어다(`SP9_SETTINGS_LANG=en|ko`로
+  덮어쓴다).
+  소스의 모든 메시지 ID에 한국어 번역이 있는지 시험이 확인한다.
+- `--page NAME`(performance, battery, display, input, pen, diagnostics, about), `--maximized`, `--session`
+  (세션 버스의 `sp9-helperd --session --fake`에 붙는다).
+- 앱 ID와 아이콘·desktop 파일의 이름은
+  `io.github.joonhoekim.OpenDeviceHelper.SurfacePro9`다(`helper/data/`).
 
 ## 정책 세부
 
@@ -178,6 +256,10 @@ RAPL 쓰기는 모든 패키지 영역(MSR, MMIO)에 같은 값을 넣는다. �
     보았다.
 [^epp-sampling]: cpu0 EPP, 0.4초 간격으로 표본을 얻었다.
 
+`FollowProfile`과 `EppEnabled`가 켜져 있을 때 프로필이나 전원이 바뀌고 5초가 지나서 직접 지정한 EPP는
+다음 변경까지 유지된다. power-profiles-daemon은 RAPL을 쓰지 않는다. 절전 등으로 10초 넘게 정책 실행이
+중단되면 도우미가 모든 값을 다시 쓴다.
+
 ### iptsd 드롭인
 
 파일 하나 `/etc/iptsd.d/zz-sp9-helper.conf`에 iptsd 문턱값(`SetIptsd`), 힘 없이 쓰기
@@ -194,7 +276,7 @@ RAPL 쓰기는 모든 패키지 영역(MSR, MMIO)에 같은 값을 넣는다. �
   (`io.github.joonhoekim.Sp9Digitizer1`의 소유자)를 찾는다: 있으면 그 `Pen` 인터페이스(힘 없이 쓰기 값과
   `PredictionMs`)와 `Touch` 인터페이스(문턱값과 `DisableOnStylus`, 도우미가 정하지 않은 것은 내장 값)에
   `SetParams`를 부르고, 아무것도 다시 시작하지 않는다: 다시 시작하면 데몬의 입력 장치가 바뀐다
-  ([digitizerd.md](digitizerd.ko.md) 6절). 없으면 iptsd를 다시 시작하는데, 파일이 바뀐 경우에만 그렇게 한다.
+  ([digitizerd-internals.md 6절](digitizerd-internals.ko.md#6-d-bus-서비스)). 없으면 iptsd를 다시 시작하는데, 파일이 바뀐 경우에만 그렇게 한다.
   기동할 때도 도우미는 파일을 설정에 맞춘다: 파일에 키를 더하는 판이 처음 시작하면 iptsd가 한 번
   다시 시작한다.
 - 패치가 없는 iptsd는 모르는 키를 읽지 않는다: 그 `config-loader.hpp`는 아는 키를 이름으로
@@ -226,6 +308,9 @@ ContactMinPressure = 0.03
 ZeroForceReference = 0
 ```
 
+기본 최소 압력 3 %는 윈도우의 최저 보고값(37/1024)에 가깝다. 시작·종료 임계값을 50/35로 낮추자
+8초 동안 작고 가볍게 쓴 글씨가 4획으로 이어졌다. Slim Pen 2가 압력을 보고한 획은 23개였다.
+
 ### 잉킹 파형
 
 - `pen.ink_waveform` (기본 `brush`). 이름 → 파형 usage (페이지 0x0E): ink 0x100B, pencil 0x100C, marker
@@ -237,6 +322,22 @@ ZeroForceReference = 0
   (9, 10, 11, 12, 13, 15)를 쓴다.
 - 키가 없는 설정 파일은 `brush`가 된다(전에는 파형이 늘 ink였다). 파일에 목록 밖의 이름이 있으면 그 값만
   `brush`로 바꾸고 경고를 남긴다(나머지 설정은 그대로 읽는다).
+
+윈도우의 연속 슬라이더에서는 백분율에 2.54를 곱한 값이 intensity다(2, 104, 127, 254 관찰).
+도우미는 `pen strength P`를 `round(127 × P / 100)`으로 계산한 뒤 2–254 범위로 제한한다.
+`pen intensity N`으로 바이트 값을 직접 줄 수도 있다. CLI는 2–254 밖의 값을 거부하고 도우미는 설정 파일에서
+읽은 값을 이 범위로 제한한다.
+
+같은 속도와 세기에서 ink, brush, pencil을 비교하니 brush가 가장 강하게 느껴졌다. 지우개 끝은 프레임과 파형 조합 일곱 가지를 시험했는데
+딸깍하는 진동만 느껴졌다. 문지르거나 뗄 때는 펜에 아무것도 보내지 않는다.
+
+**앱이 요청하는 효과(계획).** 윈도우에서는 앱이 햅틱을 요청하면 `dwm.exe`가 리포트 65를 쓴다.
+펜은 파형 순번, 세기, 반복 횟수, cutoff를 받는다. 효과 이름별로 쓸 순서를 정해 D-Bus 메서드
+`PlayEffect(kind)`로 제공할 계획이다. 블루투스 트레이스에서 1–3회씩 쓰는 경우와 약 6 ms 간격으로 연속해서
+쓰는 경우를 봤다. 이때는 값이 잘렸지만 [이후 캡처](research/gaps/pen-vendor-exchange.ko.md) 5절에서는
+획마다 시작과 정지를 한 번씩 확인했다. 리눅스에서 6 ms 간격의 쓰기가 BlueZ 연결 간격에 맞춰 나가는지와
+펜이 끊겼을 때 요청 처리 방식은 아직 확인해야 한다. 펜은 유휴 상태가 윈도우에서 약 52초, 리눅스에서
+50–80초 이어지면 스스로 연결을 끊는다.
 
 ### 펜 속도 피드백
 
@@ -334,7 +435,19 @@ ZeroForceReference = 0
   `pen.speed_full_scale = N is no longer used …`를 남기고, 다음에 파일을 저장할 때 그 키를
   뺀다.
 
+두 번째 도우미는 버스 이름을 얻지 못하면 장치에 쓰기 전에 종료한다. 다른 프로그램이 디지타이저를 잠갔으면
+저널에 한 번 기록한다. 이때도 필기 햅틱은 동작한다.
+
+윈도우는 매 프레임(초당 134회) 보낸다. 윈도우 Raw Input에 도우미의 추정 방식을 적용하면 300 mm/s에서
+윈도우 값과 정확히 일치한다. 예전 `pen full-scale`과 `pen strength`는 폐기한 키를 함께 썼다.
+필요하면 `pen full-scale N`을 다시 지정한다. `intensity`는 그대로 남는다.
+
 ### 커버 결합
+
+펜을 연결하려면 [펜 사용법](helper.ko.md#펜)을 따른다. `CoupleResult` 값의 의미와 조치는
+[결합 결과](#결합-결과)에서 확인한다.
+
+#### 도우미가 펜을 연결하는 과정
 
 스레드 하나(`couple.rs`)가 맡는다. `pen.auto_couple`이 꺼져 있고 수동 요청이 없으면 커버
 노드도 소켓도 열지 않는다. 시스템 버스의 실제 기기에서만 돈다.
@@ -433,7 +546,9 @@ ZeroForceReference = 0
    (`cover::retry_after`) 결합을 다시 시도한다. 그 간격 안의 자동 알림은
    건너뛰고, 요청은 바로 처리한다.
 
-설계에서 고른 것과 그 근거(커널 v7.3.4 `net/bluetooth`, BlueZ 5.87):
+#### 인터페이스를 선택한 근거
+
+커널 v7.3.4의 `net/bluetooth`와 BlueZ 5.87을 기준으로 분석했다.
 
 - **연결은 raw HCI 소켓의 Create Connection으로 만든다.** 커널이 연결하게 하는 길은 모두 스캔이 그 기기의
   광고를 먼저 보고하기를 기다린다: `mgmt.c`의 `pair_device()`와 `l2cap_core.c`의
@@ -583,6 +698,33 @@ ZeroForceReference = 0
 주소와 키: D-Bus와 저널에는 주소의 끝 바이트만 나간다(`cover::mask_addr`). 프로세스 밖으로
 TK는 커널과 커버에만 간다.
 
+### 결합 결과
+
+[펜을 결합](helper.ko.md#펜)한 뒤 `CoupleResult`를 본다. 저널에는 키와 전체 주소를 남기지 않는다.
+
+| 결과 | 확인할 것 |
+|---|---|
+| `no-cover`, `no-pen`, `bluetooth-off` | 커버를 연결하고 펜을 끼운다. 부팅 때는 어댑터가 켜지고 도우미가 호스트 주소를 쓰면 `bluetooth-off`가 사라진다. 그때 커버가 꽂혀 있는 펜을 알린다. 절전 복귀 직후 `no-pen`이면 다시 요청한다(한 번 관찰) |
+| `unsupported-kernel` | 커널에 패치 0023이 없다 |
+| `coupling-unavailable` | 결합 주소를 모른다. 펜 뒷버튼을 길게 눌러 페어링하거나 윈도우에서 한 번 결합하고 `tools/linux/pen-bond-from-windows.py`로 본딩을 가져온다. 선택 사항인 접두사 파일에는 16진수 32자리를 쓴다 |
+| `coupled-no-hid` | 다음 연결 때 HID가 붙는지 본다. 그래도 안 붙으면 `sudo systemctl restart bluetooth`를 실행한다. 다른 블루투스 기기도 잠시 끊긴다. 이 경우에만 자동으로 다시 시작하려면 `helper.toml`의 `[pen]` 아래에 `couple_restart_bluetooth = true`를 쓴다 |
+| `no-answer`, `stale-bond` | 프로브에 답이 없으면 본딩을 유지한다. 암호화 실패를 확인하면 다음에 커버가 펜을 알릴 때 본딩을 교체한다. 페어링 실패만으로는 판단할 수 없다 |
+| `failed: …` | 실패 이유를 본다. 결합 뒤 15초 동안 새 요청을 거부하고 60초 동안 자동 시도를 건너뛴다. 기존 본딩을 지운 뒤 두 차례 모두 실패하면 본딩이 남지 않는다 |
+
+펜이 계속 거부하면 `failed: the pen refused the pairing`이 나온다. 매번 해석된 주소로 연결되면
+`failed: the pen only answers from its private address…`가 나온다(가짜 백엔드에서만 시험).
+
+**여러 운영체제를 쓸 때.** 펜은 호스트 주소마다 본딩 하나를 저장한다. 다른 설치본에서 결합하면 IRK를 포함한
+키가 바뀐다. 그러면 리눅스가 펜의 광고를 알아보지 못해 암호화 실패도 확인할 수 없다.
+Ubuntu에서 결합한 뒤 NixOS의 프로브는 `the link went down again without an encryption failure`와
+`no answer: nothing is known, the bond is kept`를 기록했다. 자동 교체는 아직 미확인이다. SD 카드의 Debian에서
+결합한 뒤(`--force`, `coupled`) NixOS는 `no-answer`가 나왔고 `--force`로 복구했다. 새 Arch 설치본에는 본딩이
+없어 `pen couple`만으로 `coupled-no-hid`가 나왔다. 그 뒤 NixOS에서 다시 `--force`가 필요했다.
+
+[키 전달과 주소 측정 기록](research/gaps/pen-vendor-exchange.ko.md)은 2.8절과 2.9절에 있다.
+새 키와 전에 썼지만 페어링에 쓰이지 않은 키 모두 동작했다. 일부러 페어링을 실패시킨 뒤 35초 후 같은 키로
+재시도해도 성공했다.
+
 ### 표면 온도 보호(실험)
 
 - 윈도우에서 측정한 설정점과 처음 떨어뜨리는 PL1: `balanced-performance` 47 °C / 23 W, `performance`
@@ -635,6 +777,12 @@ iptsd가 다시 시작해 새 장치를 만들면 다음 단계에서 새 장치
 
 ## 패키징
 
+`helper/`에서 `PREFIX=/usr DESTDIR=$pkgdir ./install.sh`를 실행하면 동작 중인 시스템을 바꾸지 않고 파일만 배치한다.
+직접 설치할 때는 `surface_aggregator_cdev`를 즉시 로드하고 부팅 때도 로드하도록 설정한다. `sp9-digitizerd`,
+`sp9-digitizer-replay`, 유닛, D-Bus 정책도 설치하고 `modules-load.d`에 `uinput`을 등록한다(NixOS에서는
+`touch.daemon = "digitizerd"`, 설치만 할 때는 `digitizerd.package`).
+진단에는 `tools/linux/post-install-check.sh`, ICC 생성에는 `tools/sdc-blob.py`(python3)를 쓴다.
+
 | 파일 | `install.sh` (PREFIX=/usr/local) | PREFIX=/usr | NixOS (`nix/helper.nix`) |
 |---|---|---|---|
 | `sp9-helperd` | `/usr/local/libexec/` | `/usr/libexec/` | `$out/libexec/` |
@@ -654,6 +802,23 @@ iptsd가 다시 시작해 새 장치를 만들면 다음 단계에서 새 장치
 `/etc`를 읽기 전용 오버레이로 쓰는 NixOS에서는 iptsd 드롭인을 쓸 수 없다.
 
 ## 시험
+
+```sh
+cd helper
+cargo test                                                   # unit tests on fake backends + D-Bus round trips (TCP p2p, polkit skipped)
+cargo test -p sp9-settings                                   # settings app: property decoding, missing translations (needs the GTK development files)
+cargo check --target x86_64-unknown-linux-gnu --workspace    # includes the Linux-only code (ioctl, evdev)
+sp9-helperd --session --no-polkit --fake                     # a fake device on the session bus, for front-end work
+```
+
+윈도우 호스트에서 zbus는 `stable-x86_64-pc-windows-gnu` 툴체인과 PATH의 MinGW(`dlltool`, `as`)로만
+빌드된다.
+설정 앱을 위해서는 MSYS2 UCRT64에서 `mingw-w64-ucrt-x86_64-{gtk4,libadwaita,pkgconf,gcc}`를 설치하고,
+`C:\msys64\ucrt64\bin`을 PATH 맨 앞에 두고 `PKG_CONFIG_PATH`를 `C:\msys64\ucrt64\lib\pkgconfig`로 정한다. 그러면
+`cargo clippy -p sp9-settings`와 `cargo test -p sp9-settings`가 되고 앱이 시작한다(D-Bus가 없으므로
+"도우미 서비스가 돌고 있지 않다" 화면을 보인다).
+`SP9_SYSFS_ROOT`는 모든 장치 경로를 가짜 트리로, `SP9_CONFIG`는 설정 파일을, `SP9_STATE_DIR`,
+`SP9_DATA_DIR`, `SP9_PYTHON`은 상태와 스크립트 위치, Python 인터프리터를 바꾼다.
 
 | 시험 | 덮는 것 | 돌리는 곳 |
 |---|---|---|

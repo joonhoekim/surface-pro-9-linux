@@ -1,8 +1,12 @@
 # Debian and Ubuntu
 
-linux-surface's kernel from its repository, and this project's packages from its own signed apt repository. Before
-this: [prepare the device](install-prepare.md) and install the distribution with its own installer. Overview,
-checks and reporting: [install.md](install.md).
+[Prepare the device](install-prepare.md) and install Debian or Ubuntu as usual with its own installer.
+In sections 1–3, install linux-surface's kernel and the packages from this project's signed apt repository.
+
+- **First installation.** Read [section 4](#4-kernel-modules-sp9-dkms-and-secure-boot) before rebooting
+  with DKMS modules. Finish with [verification](#9-verify).
+- **Optional.** [Cameras](#5-cameras-experimental) are experimental.
+- **Maintenance.** [Update](#6-updates) or [remove the packages](#7-remove-everything).
 
 | Release | Support | Tested |
 |---|---|---|
@@ -100,7 +104,7 @@ sudo apt install sp9                               # removes linux-surface's ipt
 
 `sp9` pulls in `sp9-platform`, `sp9-helper` and `sp9-digitizerd`, and with recommends on also `sp9-settings`,
 `sp9-dkms` and `sp9-cmdline`; `sp9-dkms-bluetooth` (needed for `sp9-ctl pen couple`) and `sp9-libcamera` (section 5)
-are installed by name. What each package is: [install.md](install.md#the-packages). The units of
+are installed by name. What each package is: [package list](install-reference.md#the-packages). The units of
 `sp9-helperd` and `sp9-digitizerd` are enabled and started by the packages.
 
 `sp9-cmdline` adds `pci=hpiosize=0` to the kernel command line through GRUB (`/etc/default/grub.d`, then
@@ -139,14 +143,17 @@ modules could serve there. Add the wiki's modules to the generator's module list
     stock `surface_aggregator`, nothing from `updates/dkms` (read from the image, and with `lsinitramfs` on the
     device).
 
-Reboot once: the kernel command line, the initramfs, PSR and the kernel modules take effect at boot. Then:
+**Secure Boot with DKMS.** Before rebooting, [enrol the DKMS key](#4-kernel-modules-sp9-dkms-and-secure-boot).
+Without it the modules cannot load and devices such as the Type Cover and touchscreen can stop working.
+
+After rebooting with the new kernel command line, initramfs, PSR settings and modules, run these checks.
 
 ```sh
 sp9-ctl packages                                   # versions, the sp9-dkms modules of the running kernel, the update command
 sudo /usr/libexec/sp9-helper/post-install-check.sh # report in ~/sp9-check-<host>/
 ```
 
-What the check reports, and what to expect first: [install.md](install.md#check-the-installation).
+[Read the report](install.md#diagnostic-checks), then [verify the installation](#9-verify).
 
 ## 4. Kernel modules (sp9-dkms) and Secure Boot
 
@@ -168,6 +175,11 @@ kernel with its headers (`linux-headers-surface`), now and when a kernel arrives
   ```sh
   sudo apt-mark hold linux-surface linux-image-surface linux-headers-surface     # apt upgrade keeps the kernel
   apt-mark showhold
+  ```
+
+  Once the new release is listed, lift the hold.
+
+  ```sh
   sudo apt-mark unhold linux-surface linux-image-surface linux-headers-surface   # after an sp9-dkms update lists it
   ```
 

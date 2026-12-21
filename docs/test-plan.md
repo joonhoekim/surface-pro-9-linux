@@ -1,24 +1,23 @@
 # Test plan
 
-These are the tests that decide the rows of the documents in [research/gaps/](research/gaps/README.md) on an
-installed system: for each, the procedure and the expected result. Results are recorded in
-[test-results.md](test-results.md) ([How to record](#how-to-record)). A test with no result, or with the result
-unverified, has no record yet; it does not mean that the part fails on this device.
+Start with the [read-only post-install check](#post-install-check-unattended). Then choose the feature to test.
+Each table gives a procedure, an expected result and the [research question](research/gaps/README.md) it addresses.
 
-The Kind column says how a test is run:
+- [Pen](#pen-pen) · [Touch](#touch-touch) · [Camera](#camera-cam) · [SAM and platform](#sam-and-platform-sam)
+- [Audio](#audio-aud) · [Display](#display-dsp) · [Power](#power-pwr) · [Network](#network-net)
+- [Tools](#tools) · [How to record](#how-to-record) · [Previous results](test-results.md)
 
-- **scriptable**: runs unattended from a script: reads of sysfs, debugfs and logs, counters, loops with timers,
-  suspend with an RTC wake, sound played through the speakers and recorded through the microphones.
-- **manual**: needs physical interaction or perception: pressing buttons, plugging cables, moving the cover,
-  touching the screen or drawing with the pen, looking at the screen or LEDs, listening, feeling heat, a second
-  device, or a comparison with Windows.
-- **mixed**: part of the procedure runs from a script and part is manual; the column names the manual part.
+## Test methods
 
-Of the 51 tests, 6 are scriptable, 27 manual and 18 mixed. The read-only state the tests start from is collected
-by [`tools/linux/post-install-check.sh`](../tools/linux/post-install-check.sh)
-([table at the bottom](#post-install-check-unattended)).
-IDs are fixed. When an item is dropped its number is not reused, and a new item takes the number after the last
-one of its area.
+| Kind | Tests | What you need |
+|---|---:|---|
+| Scriptable | 6 | A script can read logs and counters, run timed loops, wake by RTC or record the speakers through the microphones. |
+| Manual | 27 | Someone operates the device, checks what they see, hear or feel, or compares another device or Windows. |
+| Mixed | 19 | Run the automated steps, then do the manual part listed in the Kind column. |
+
+The 52 tests start from the state collected by [post-install-check.sh](../tools/linux/post-install-check.sh).
+An unverified or missing result leaves the question open. Keep IDs stable. Give new tests the next number in
+their area and leave retired numbers unused.
 
 ## How to record
 
@@ -39,7 +38,7 @@ one of its area.
 - Keep raw logs (`evtest`, `libinput debug-events`, recordings) outside the repository. Bluetooth addresses and
   serials get into them easily. Copy the values to be committed by hand.
 - When a result is in, update the "confirmed on Linux" cell of the matching row in the research document and the
-  hardware status table ([hardware-status.md](hardware-status.md)).
+  [hardware details](hardware-status.md). If the verdict changes, update the [overview](../README.md#hardware-status).
 
 ## Tools
 

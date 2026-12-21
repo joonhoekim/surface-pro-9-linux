@@ -1,9 +1,13 @@
-<!-- source-blob: b7bae921a2d2 -->
+<!-- source-blob: 447079fa3a86 -->
 # Debian과 Ubuntu
 
-linux-surface 저장소의 linux-surface 커널, 그리고 이 프로젝트 자체의 서명된 apt 저장소의 이 프로젝트 패키지. 이것보다
-먼저: [기기를 준비하고](install-prepare.ko.md) 배포판 자체의 설치 프로그램으로 배포판을 설치한다. 개요,
-점검, 보고: [install.md](install.ko.md).
+[기기를 준비하고](install-prepare.ko.md) Debian이나 Ubuntu를 평소대로 설치한다.
+이어서 1–3절에 따라 linux-surface 커널을 설치하고 이 프로젝트의 서명된 apt 저장소에서 패키지를 설치한다.
+
+- **처음 설치할 때** DKMS 모듈을 설치했다면 재부팅 전에 [4절](#4-커널-모듈sp9-dkms과-secure-boot)을 읽는다.
+  마지막으로 [설치를 확인한다](#9-확인).
+- **선택 사항**인 [카메라](#5-카메라실험적)는 실험 단계다.
+- **유지보수**가 필요하면 [업데이트](#6-업데이트)나 [모두 제거](#7-모두-제거)를 본다.
 
 | 릴리스 | 지원 | 시험 |
 |---|---|---|
@@ -101,7 +105,7 @@ sudo apt install sp9                               # removes linux-surface's ipt
 
 `sp9`는 `sp9-platform`, `sp9-helper`, `sp9-digitizerd`를 끌어오고, recommends가 켜져 있으면 `sp9-settings`,
 `sp9-dkms`, `sp9-cmdline`도 끌어온다. `sp9-dkms-bluetooth`(`sp9-ctl pen couple`에 필요)와 `sp9-libcamera`(5절)는
-이름을 적어 설치한다. 각 패키지가 무엇인지: [install.md](install.ko.md#패키지). `sp9-helperd`와
+이름을 적어 설치한다. 각 패키지가 무엇인지: [패키지 목록](install-reference.ko.md#패키지). `sp9-helperd`와
 `sp9-digitizerd`의 유닛은 패키지가 활성화하고 시작한다.
 
 `sp9-cmdline`은 GRUB으로(`/etc/default/grub.d`, 그다음 `update-grub`) 커널 명령줄에 `pci=hpiosize=0`을
@@ -140,14 +144,17 @@ Initramfs: Ubuntu 24.04와 Debian 13은 initramfs-tools로, Ubuntu 26.04는 drac
     기본 `surface_aggregator`, `updates/dkms`에서는 아무것도 없음(이미지에서 읽었고, 기기에서
     `lsinitramfs`로도 읽었다).
 
-한 번 재부팅한다: 커널 명령줄, initramfs, PSR, 커널 모듈은 부팅 때 적용된다. 그다음:
+**Secure Boot가 켜져 있고 DKMS 모듈을 설치했다면** 재부팅 전에 [DKMS 키를 등록한다](#4-커널-모듈sp9-dkms과-secure-boot).
+키가 없으면 모듈이 로드되지 않아 Type Cover 키나 터치가 동작하지 않을 수 있다.
+
+한 번 재부팅해 커널 명령줄, initramfs, PSR, 커널 모듈을 적용한 뒤 다음 명령으로 점검한다.
 
 ```sh
 sp9-ctl packages                                   # versions, the sp9-dkms modules of the running kernel, the update command
 sudo /usr/libexec/sp9-helper/post-install-check.sh # report in ~/sp9-check-<host>/
 ```
 
-점검이 보고하는 것과 먼저 예상할 것: [install.md](install.ko.md#설치-점검).
+[보고서를 읽고](install.ko.md#진단) [설치를 확인한다](#9-확인).
 
 ## 4. 커널 모듈(sp9-dkms)과 Secure Boot
 
@@ -169,6 +176,11 @@ sudo /usr/libexec/sp9-helper/post-install-check.sh # report in ~/sp9-check-<host
   ```sh
   sudo apt-mark hold linux-surface linux-image-surface linux-headers-surface     # apt upgrade keeps the kernel
   apt-mark showhold
+  ```
+
+  목록에 새 릴리스가 추가되면 고정을 푼다.
+
+  ```sh
   sudo apt-mark unhold linux-surface linux-image-surface linux-headers-surface   # after an sp9-dkms update lists it
   ```
 

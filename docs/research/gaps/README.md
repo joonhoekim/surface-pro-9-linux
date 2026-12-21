@@ -1,29 +1,31 @@
 # Gaps between the Windows baseline and Linux
 
-Windows on the same device (its behaviour, settings and driver packages), the firmware and the ACPI tables are taken as the baseline, and linux-surface (7.3 patches, base v7.3.4) and iptsd are compared against it.
-Each document lists the differences in one area, how to close them, and what was measured on Linux; the table below orders the gaps by cost, and the last column is where each stands.
-Where a document gives a "confidence" of confirmed, the item was checked against both the Windows-side value and the Linux source.
+For current Linux support, see [hardware status](../../hardware-status.md). This page tracks the original
+differences, what changed and what remains open. Start with a component or jump to the
+[work in priority order](#order-of-closing-the-gaps).
 
-The Linux side was measured on NixOS, booted with this repository's kernel (7.3.4 = v7.3.4 + linux-surface 7.3 + `kernel/patches`).[^patch-ranges]
-The results are in each document's "On Linux" column and in its section on Linux checks. **Measured** means read from logs or numbers, **observed** means seen, heard or felt on the device,
-**inferred** means derived without running the cause or the effect, and **unverified** means not tested yet (not a failure). Checked by hand so far: the pen (writing in a drawing
-application, barrel button, eraser end, pairing, tail button, haptics, cover coupling), touch in everyday use, both cameras in a camera application and their privacy LEDs, screen rotation by turning the device, opening and closing the lid, flicker during use, the keyboard backlight, detaching and folding the cover, the buttons with the cover detached, plugging the charger, an external display on both USB-C ports and two screens over DP MST, counted light taps and swipes, palm rejection while the pen hovers, pen tilt held by hand, a Bluetooth mouse and earset, listening to the speakers through the filter, and speech during playback through the echo-cancelled source. The record per test ID is in [docs/test-results.md](../../test-results.md).
+| Component | Linux comparison | Windows behaviour |
+|---|---|---|
+| Pen and touch | [Input processing](pen-touch.md) · [BLE trace](pen-ble-trace.md) · [Haptics, bonding and reconnection](pen-vendor-exchange.md) | [Input](../control/input.md) |
+| Cameras | [Sensors and image processing](camera.md) | [Camera controls](../control/camera.md) |
+| SAM and platform | [Platform devices](sam-platform.md) | [Type Cover](../control/typecover.md) · [Charging](../control/battery-charging.md) |
+| Audio | [Speakers and microphones](audio.md) | [Windows audio settings](audio.md#1-windows-baseline) |
+| Display and power | [Graphics, power and suspend](display-power.md) | [Display](../control/display.md) · [Power and heat](../control/power-thermal.md) · [Standby](../control/standby.md) |
 
-| Area | Document |
-|---|---|
-| Pen and touch | [pen-touch.md](pen-touch.md) |
-| Cameras | [camera.md](camera.md) |
-| SAM and platform | [sam-platform.md](sam-platform.md) |
-| Audio | [audio.md](audio.md) |
-| Display, graphics and power | [display-power.md](display-power.md) |
-| Pen BLE trace (Windows ETW) | [pen-ble-trace.md](pen-ble-trace.md) |
-| Pen: continuous haptics, cover-slot coupling, reconnection, the 16 B exchange at connection | [pen-vendor-exchange.md](pen-vendor-exchange.md) |
+## How to read the comparison
 
-The tests are defined in [../../test-plan.md](../../test-plan.md); the unattended post-install check is [`tools/linux/post-install-check.sh`](../../../tools/linux/post-install-check.sh). The pen user-space prototype is in [userspace/pen/](../../../userspace/pen/README.md).
+The baseline is Windows on the same unit, including its settings, driver packages, firmware and ACPI tables.
+The comparison starts from linux-surface 7.3 on Linux v7.3.4 and iptsd. **Confirmed** means the Windows value
+and the Linux source were both checked. The last column gives the result on NixOS with this project's kernel.[^patch-ranges]
+
+- [Hardware evidence](../../hardware-status.md#test-conditions) distinguishes measurements, observations, inferences and unverified items.
+- [Test procedures](../../test-plan.md) and [recorded runs](../../test-results.md) show what was checked on the device.
+- [Post-install check](../../../tools/linux/post-install-check.sh) · [Pen prototypes](../../../userspace/pen/README.md)
 
 ## Order of closing the gaps
 
-Cheapest first, among those whose basis is confirmed.
+The table lists confirmed issues in order of estimated effort, starting with the smallest changes.
+Read the last column for the outcome, since the first description records the original problem.
 
 | Order | Gap | How to close it | Kind | Confidence | On Linux 7.3.4 |
 |---|---|---|---|---|---|
@@ -45,19 +47,28 @@ Cheapest first, among those whose basis is confirmed.
 | 15 | The orientation does not follow a device at rest: the sensor hub reports only after a change larger than its sensitivity, so iio-sensor-proxy reads (0, 0, 0) | udev rule that writes the accelerometer's sensitivity as 0 (option `sensors.enable`) | Configuration | Confirmed | Measured: 0 after boot, reports at 8.5 Hz, orientation within 0.7 s. Observed: the screen follows the device in a compositor that reads iio-sensor-proxy (SAM-7). The light sensor follows covering and uncovering (measured, DSP-4). The state after a suspend is unverified |
 | 16 | No IR camera: no VD55G0 driver in mainline or linux-surface's patches | ST's VD55G0 driver as adapted in linux-surface/kernel#164, an ipu-bridge `SMO55F0` entry, the illuminator on sensor GPIO 1, and an IPU6 capture fix that ends the 8-bit and packed truncation (patches 0027–0031) | Kernel patch (external + local) | Confirmed on the device | Measured: the sensor probes (model ID 0x4730) and is in the media graph on CSI-2 port 3; 8-bit and packed output truncated until patch 0030, intact with it; libcamera 90 frames with 0 CSI-2 errors. Observed: a dark room is visible under the illuminator (CAM-8; [camera.md](camera.md) difference 8). Face sign-in is not provided |
 
+## Kernel patches
+
 Submitting to external repositories (PRs) has low priority. The patches and settings are kept and used in this repository.
 
-The kernel patches for orders 1, 2, 3, 4, 8 and 9 are in [kernel/](../../../kernel/README.md) (0001–0014 and, on top of them, 0019–0022; provenance in [PROVENANCE.md](../../../kernel/PROVENANCE.md)); items 10 and 14 add 0023–0026, item 16 adds 0027–0031. The kernel built with Nix boots on this device
-with this repository's patches in it (most measurements were taken on kernels with 0001–0022; 0029 has so far been loaded as a module only). The on-device measurements per patch are in PROVENANCE.md. "The code is in" and
-"the function works" are different things: for whether a function works, read the last column of the table above and the individual documents.
+The kernel patches for orders 1, 2, 3, 4, 8 and 9 are in [kernel/](../../../kernel/README.md) (0001–0014 and, on top of them, 0019–0022; provenance in [PROVENANCE.md](../../../kernel/PROVENANCE.md)); items 10 and 14 add 0023–0026, item 16 adds 0027–0031.
+The device boots the Nix-built kernel. Most tests used 0001–0022. For the IR camera, the first test loaded
+0029 as a module and later runs booted kernels with 0001–0029 and 0001–0031
+([CAM-8](../../hardware-status.md#ir-vd55g0)).
+
+## Platform settings
 
 Items 3, 5, 6 and 7 and the wiki workarounds (hpiosize, pinctrl_tigerlake) exist as files in [userspace/platform/](../../../userspace/platform/README.md) (item 6 is opt-in).
 Item 6 has no use on this device: the pin values are already right and the path is legacy, not SOF ([audio.md](audio.md) 2.1, G2). The I/O range that `pci=hpiosize=0` was meant to keep clear
 is reserved by `PCHRESV` on 7.3.4 (measured). Booted without the parameter, the bridge I/O windows lie outside that range, and there are no GPE errors over s2idle and 4 lid close/open cycles (measured, [display-power.md](display-power.md) difference 7).
 `i915.enable_psr=1` of item 3 is not needed on this repository's kernel either (table above). `pci=hpiosize=0` is for use with a distribution kernel; for PSR the platform files there write `FORCE_PSR1` to i915 debugfs instead (component `psr`), because the parameter taints the kernel ([display-power.md](display-power.md) difference 1).
 
-Further camera results: an INT3472 `_DSM` clock-frequency patch (0015, 24 MHz for the IR camera). The IR camera (VD55G0) runs on ST's driver, not vd55g1 (item 16). For the OV5693 binned mode the link frequency was derived as 358.4 MHz, and there is no patch that fixes the mode: on the device it fails with a `Frame sync error` on every frame once a flip is on. Patch 0020 does not offer the mode, so
+## Camera modes
+
+Patch 0015 sets the INT3472 `_DSM` clock frequency to 24 MHz for the IR camera. The IR camera (VD55G0) runs on ST's driver, not vd55g1 (item 16). For the OV5693 binned mode the link frequency was derived as 358.4 MHz, and there is no patch that fixes the mode: on the device it fails with a `Frame sync error` on every frame once a flip is on. Patch 0020 does not offer the mode, so
 applications that request 720p or below also receive frames from the front camera ([camera.md](camera.md) section 3 item 2, section 4).
+
+## Device helper
 
 9b (RAPL/EPP profiles, the VTS1 skin-protection experiment), the keyboard backlight, touch while the screen is off, and pen haptics (part of item 12) are covered in user space by the device helper ([docs/helper.md](../../helper.md)).
 With the helper running on the device, the per-profile power limits, the keyboard backlight and pen haptics (inking, speed feedback) are confirmed; skin protection and touch while the screen is off are unverified.

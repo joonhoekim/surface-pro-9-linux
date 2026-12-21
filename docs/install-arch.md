@@ -1,8 +1,12 @@
 # Arch Linux
 
-linux-surface's kernel from its repository, and this project's packages from its own signed pacman repository.
-Before this: [prepare the device](install-prepare.md) and install Arch as usual. Overview, checks and reporting:
-[install.md](install.md).
+[Prepare the device](install-prepare.md) and install Arch as usual.
+In sections 1–3, install linux-surface's kernel and the packages from this project's signed pacman repository.
+
+- **First installation.** Read [section 4](#4-kernel-modules-sp9-dkms-and-secure-boot) before rebooting
+  with DKMS modules. Finish with [verification](#9-verify).
+- **Optional.** [Cameras](#5-cameras-experimental) are experimental.
+- **Maintenance.** [Update](#6-updates) or [remove the packages](#7-remove-everything).
 
 **Works; best effort.** Checked once on the device[^arch-run] ([results](test-results.md#arch-linux-packaged-route)).
 Arch is a rolling release and `sp9-dkms` is built for exact linux-surface kernel releases, so after a kernel update
@@ -94,7 +98,7 @@ sudo systemctl enable --now sp9-helperd sp9-digitizerd    # the packages do not 
 
 `sp9-dkms-bluetooth` is needed for `sp9-ctl pen couple`; `sp9-cmdline` is recommended but needs the unified kernel
 image setup below, and does nothing without it. `sp9-libcamera` is section 5. What each package is:
-[install.md](install.md#the-packages).
+[package list](install-reference.md#the-packages).
 
 To keep linux-surface's iptsd as the touch and pen daemon, install the packages one by one without `sp9` and
 `sp9-digitizerd`, which `sp9` depends on: `sudo pacman -S iptsd sp9-platform sp9-helper sp9-settings sp9-dkms
@@ -155,14 +159,14 @@ whether that list is enough is unverified.
 
 ### Check
 
-Reboot once: the kernel command line, the initramfs, PSR and the kernel modules take effect at boot. Then:
+After rebooting with the new kernel command line, initramfs, PSR settings and modules, run these checks.
 
 ```sh
 sp9-ctl packages                                   # versions, the sp9-dkms modules of the running kernel, the update command
 sudo /usr/lib/sp9-helper/post-install-check.sh     # report in ~/sp9-check-<host>/
 ```
 
-What the check reports, and what to expect first: [install.md](install.md#check-the-installation).
+[Read the report](install.md#diagnostic-checks), then [verify the installation](#9-verify).
 
 ## 4. Kernel modules (sp9-dkms) and Secure Boot
 

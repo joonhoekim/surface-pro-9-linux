@@ -60,7 +60,7 @@ export const HOME_TEXT: Record<Lang, HomeText> = {
   en: {
     heroTitle: "Linux on the Surface Pro 9 (Intel)",
     lead: [
-      "Kernel patches, packages for Ubuntu, Debian and Arch Linux, a NixOS module, a device helper and a touch and pen daemon, on top of ",
+      "Install Linux on the Intel model with Ubuntu, Debian or Arch packages, or use the NixOS module. The project builds on ",
       ".",
     ],
     layers: {
@@ -95,7 +95,7 @@ export const HOME_TEXT: Record<Lang, HomeText> = {
       `${t.pass} pass, ${t.partial} partial, ${t.fail} fail, ${t.unverified} unverified`,
     ],
     scope: "Scope",
-    scopeText: "This SKU only. Not the Surface Pro 9 5G; other Surface devices belong to ",
+    scopeText: "Intel model only. For the Surface Pro 9 5G and other models, see ",
     hwMeasurements: "Measurements for each part →",
     hwFrom: ["From the ", "README's status table", "."],
     legend: "Legend",
@@ -134,10 +134,10 @@ export const HOME_TEXT: Record<Lang, HomeText> = {
     licences: "Licences",
   },
   ko: {
-    heroTitle: "Surface Pro 9(Intel)의 리눅스",
+    heroTitle: "Surface Pro 9(Intel)에서 리눅스 쓰기",
     lead: [
       "",
-      " 위의 커널 패치, Ubuntu·Debian·Arch Linux 패키지, NixOS 모듈, 기기 도우미, 터치·펜 데몬.",
+      "를 기반으로 Intel 모델용 Ubuntu, Debian, Arch Linux 패키지와 NixOS 모듈을 제공한다.",
     ],
     layers: {
       desktop: [
@@ -173,7 +173,7 @@ export const HOME_TEXT: Record<Lang, HomeText> = {
       `통과 ${t.pass}, 부분 ${t.partial}, 실패 ${t.fail}, 미확인 ${t.unverified}`,
     ],
     scope: "범위",
-    scopeText: "이 SKU만. Surface Pro 9 5G는 아니다. 다른 Surface 기기는 다음 프로젝트의 몫이다: ",
+    scopeText: "Intel 모델만 지원한다. Surface Pro 9 5G 등 다른 모델은 여기서 확인할 수 있다. ",
     hwMeasurements: "부품별 측정 →",
     hwFrom: ["", "README의 상태 표", "에서 가져왔다."],
     legend: "범례",

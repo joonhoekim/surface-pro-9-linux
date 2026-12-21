@@ -1,38 +1,41 @@
 # Linux test results
 
-Test definitions, the record format and the criteria are in [test-plan.md](test-plan.md).
+**NixOS on one Surface Pro 9** — 52 tests, 44 passed, 5 partial, 1 failed and 2 unverified.
+The [hardware overview](../README.md#hardware-status) explains what these results mean in use.
 
-All values come from one unit. **Current status, 51 test IDs: pass 44, partial 4, fail 1, unverified 2** (the last
-row of each ID in the main table).
+- **Full log** — [NixOS](#nixos)
+- **Separate package tests** — [Ubuntu 26.04](#ubuntu-2604-packaged-route) · [Ubuntu 24.04](#ubuntu-2404-packaged-route) · [Debian 13](#debian-13-packaged-route) · [Arch Linux](#arch-linux-packaged-route)
+- **Reproduce a test** — [Methods and expected results](test-plan.md) · [Record a result](test-plan.md#how-to-record)
 
-| Term | Meaning |
-|---|---|
-| pass | Same as the expected result |
-| partial | The part that can be measured was measured; the rest is open |
-| unverified | Not tested yet, which is not a failure[^unverified] |
-| measured | Read from logs, numbers or counters |
-| observed | Seen, heard or felt on the device |
+## What remains open on NixOS
 
-"Works" is said only of what was measured or observed. A driver that bound or a device node that exists is not
-evidence.
+| Result | Test | What happened |
+|---|---|---|
+| Fail | [CAM-3](hardware-status.md#front-ov5693) | The front camera's 1296×972 mode fails. The driver hides it, so libcamera uses the full sensor mode. |
+| Partial | [AUD-3, AUD-4](hardware-status.md#microphones) | Higher gain clips speech. Echo cancellation can suppress your voice during playback. |
+| Partial | [AUD-7](test-plan.md#audio-aud) | The low end of the speaker volume scale still needs a listening test. |
+| Partial | [PWR-9](hardware-status.md#performance-profiles-and-heat) | The back runs hotter under sustained load. A matching manual comparison is pending. |
+| Partial | [NET-1](hardware-status.md#wi-fi) | Wi-Fi reconnects after resume. Throughput against Windows is unverified. |
+| Unverified | [CAM-6](test-plan.md#camera-cam), [PWR-8](test-plan.md#power-pwr) | Camera quality needs a Windows comparison. Hibernation needs disk swap, absent on the test system. |
 
-[^unverified]: Image quality against the Windows Camera app (CAM-6) is not run yet. Hibernation (PWR-8) needs
-    disk swap, which the tested configuration does not have.
+## Reading the logs
 
-How to read the tables:
+The **last row for each ID** in the NixOS table counts towards the summary. Each row records one run.
+A pass meets the expected result, a partial result leaves part of the test open, and an unverified test has
+no verdict yet. Measurements come from logs, numbers or counters. Observations describe what someone saw,
+heard or felt. A loaded driver or a device node alone does not establish that a feature works.
 
-- One row is one test run. A retest adds a row and keeps the earlier ones; **the last row for an ID is its current
-  status.**
-- Notes of a row from an unattended run say what is still open; "manual" marks what needs physical interaction or
-  perception (the Kind column of [test-plan.md](test-plan.md)).
-- The kernel column gives `uname -r` and, where it matters, which of this repository's patches were in it.
-- The main table is NixOS with this repository's kernel. The packaged routes (linux-surface's kernel with `sp9-dkms`,
-  [install.md](install.md)) on Ubuntu 26.04, Ubuntu 24.04, Debian 13 and Arch Linux were run once each and have their
-  own tables at the end, not counted above.[^packaged-scope] Ubuntu 26.10 and Debian testing have no rows: they were
-  built and install-tested in containers only.
+The kernel column gives `uname -r` and the relevant patch range. Notes on unattended runs flag any manual
+steps still needed. The [test plan](test-plan.md) identifies them in the Kind column.
 
-[^packaged-scope]: Booted from an SD card in a USB card reader on the device, so they do not cover installing to the
-    internal NVMe disk, dual boot next to Windows, disk encryption or standby power with the NVMe disk.
+The four [packaged installations](install.md#support) used linux-surface's kernel with `sp9-dkms`, one run each.
+They booted from an SD card in a USB reader, so they do not cover internal NVMe installation, Windows dual boot,
+disk encryption or standby power with the NVMe disk. Ubuntu 26.10 and Debian testing ran only in containers
+for build and installation checks.
+
+## NixOS
+
+This table covers this project's kernel. Earlier runs remain in chronological order.
 
 | ID | Result | Evidence | Kernel | Config | Values, notes |
 |---|---|---|---|---|---|

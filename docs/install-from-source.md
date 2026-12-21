@@ -1,8 +1,14 @@
 # From source
 
-This repository's full kernel and the two install scripts, for a distribution without packages here, or for this
-repository's kernel instead of linux-surface's. Before this: [prepare the device](install-prepare.md); Secure Boot
-off unless you sign the kernel. Overview and checks: [install.md](install.md).
+Use this route if your distribution has no packages here or you want this repository's full kernel.
+[Prepare the device](install-prepare.md), install your distribution and leave Secure Boot off unless you
+sign the kernel.
+
+1. Install the kernel and platform files, then check the manual settings in sections 1–3.
+2. Optionally add the [device helper](#4-device-helper) or [pen tools](#5-pen-tools).
+3. [Verify the installation](#6-verify-and-go-back). That section also covers removal.
+
+Start each section in the repository root.
 
 **Unverified:** never followed on the device, and the kernel build script has not been run to completion. Reports
 welcome ([install.md](install.md#report-what-you-see)).
@@ -13,13 +19,14 @@ The kernel is stable v7.3.4 + linux-surface's 7.3 series + this repository's pat
 ([kernel/README.md](../kernel/README.md)).
 
 [`tools/linux/build-kernel.sh`](../tools/linux/build-kernel.sh) fetches the pinned sources, applies both
-series with `git am`, merges and verifies the configuration, and builds on any x86-64 Linux host:
+series with `git am`, merges and verifies the configuration, and builds on any x86-64 Linux host.
+Choose one command.
 
-```sh
-tools/linux/build-kernel.sh                  # linux-image and linux-headers .deb (Debian, Ubuntu)
-tools/linux/build-kernel.sh --tarball        # boot/ + lib/modules/ as .tar.zst for other distributions
-tools/linux/build-kernel.sh --prepare-only   # fetch, apply patches, verify the configuration; no build
-```
+| Goal | Command |
+|---|---|
+| Debian or Ubuntu (linux-image and linux-headers .deb files) | `tools/linux/build-kernel.sh` |
+| Other distributions (`boot/` and `lib/modules/` in a .tar.zst) | `tools/linux/build-kernel.sh --tarball` |
+| Fetch, apply patches and verify the configuration without building | `tools/linux/build-kernel.sh --prepare-only` |
 
 Results go to `out/kernel/dist/` with a `SHA256SUMS`. The release string is `7.3.4-sp9`.
 
@@ -52,11 +59,14 @@ still apply, but this repository's kernel patches are missing (the IR camera amo
 not depend on the distribution or the desktop. What each file fixes is in
 [userspace/platform/README.md](../userspace/platform/README.md).
 
+The script refuses to run on another SKU, calls no package manager, and names missing dependencies. You
+need `iptsd` (from the linux-surface package repository), PipeWire 1.0 or later, WirePlumber 0.5 or later,
+and swh-plugins (`swh-plugins` on Debian and Arch, `ladspa-swh-plugins` on Fedora).
+
 ```sh
 cd userspace/platform
 ./install.sh --dry-run                    # print what would change
 sudo ./install.sh --without cmdline       # default components, without the kernel parameters
-sudo ./install.sh --uninstall             # remove everything the script installed
 ```
 
 - Default components: `iptsd` (touch preset), `initramfs` (`pinctrl_tigerlake` for the power and volume
@@ -75,9 +85,6 @@ sudo ./install.sh --uninstall             # remove everything the script install
   `--with psr-param` adds `i915.enable_psr=1` instead, with the taint. Both are unverified on the device; check
   with `sudo cat /sys/kernel/debug/dri/0000:00:02.0/i915_edp_psr_status` (`PSR mode: PSR1 enabled`) and
   `cat /proc/sys/kernel/tainted`.
-- The script refuses to run on another SKU, calls no package manager, and names missing dependencies. You
-  need: `iptsd` (from the linux-surface package repository), PipeWire 1.0 or later, WirePlumber 0.5 or later,
-  and swh-plugins (`swh-plugins` on Debian and Arch, `ladspa-swh-plugins` on Fedora).
 
 ## 3. Settings the NixOS module makes that you must reproduce by hand
 
@@ -128,11 +135,14 @@ Optional. Needs Rust 1.89 or later, systemd, D-Bus and polkit; the settings app 
 ```sh
 cd helper
 cargo build --release
-cargo build --release -p sp9-settings     # optional: the settings app
+```
+
+For the settings app, also run `cargo build --release -p sp9-settings`. To keep iptsd as the touch and pen
+daemon, replace `sudo ./install.sh` below with `sudo ./install.sh --keep-iptsd`.
+
+```sh
 sudo ./install.sh                         # /usr/local, enables and starts sp9-helperd and sp9-digitizerd, masks iptsd
-sudo ./install.sh --keep-iptsd            # or: iptsd stays the touch and pen daemon
 sp9-ctl status
-sudo ./install.sh --uninstall             # also unmasks iptsd if install.sh masked it
 ```
 
 By default `install.sh` also installs `sp9-digitizerd` in place of iptsd ([helper.md](helper.md#installation)).
@@ -155,6 +165,8 @@ after its idle disconnect, so `surface-pen-connect` has little effect for it.
 
 ## 6. Verify and go back
 
+Boot the new kernel, then check it from the repository root.
+
 ```sh
 uname -r                                            # 7.3.4-sp9
 sudo tools/linux/post-install-check.sh              # report in ~/sp9-check-<host>/, summary.txt first
@@ -164,5 +176,11 @@ The collector is read-only and works on any distribution; what it reports, and w
 [install.md](install.md#check-the-installation). Hardware expectations are in
 [hardware-status.md](hardware-status.md).
 
-To go back: boot the previous kernel from the boot loader's menu, remove the kernel packages
-(`sudo apt remove linux-image-7.3.4-sp9 linux-headers-7.3.4-sp9`), and run both `install.sh --uninstall`.
+**To go back**, boot the previous kernel from the boot loader's menu. If you installed the .deb packages,
+remove them with `sudo apt remove linux-image-7.3.4-sp9 linux-headers-7.3.4-sp9`. From the repository root,
+run the removal command for each script you used.
+
+```sh
+(cd helper && sudo ./install.sh --uninstall)               # only if installed, also unmasks iptsd if the installer masked it
+(cd userspace/platform && sudo ./install.sh --uninstall)   # remove the platform files
+```

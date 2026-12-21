@@ -1,26 +1,10 @@
 # NixOS module reference
 
-This repository provides the **device layer** for a Surface Pro 9 (Intel) running NixOS: the flake output
-`nixosModules.default`, which a host configuration imports. The host itself (users, desktop, disks, boot loader)
-belongs to the reader's own flake; section 2 shows how a host consumes this flake. The installation steps are in
-[install-nixos.md](install-nixos.md), one of the distribution pages; the general install page is
-[install.md](install.md).
+[Installing NixOS](install-nixos.md) covers the first boot. To configure an existing host, import
+`nixosModules.default` from this flake. Keep users, desktop, disks and boot loader in your host flake.
 
-The Nix code here has been evaluated and built on Linux, and the device boots the resulting kernel (7.3.4).
-`nix flake check` passes and `flake.lock` is committed. On the device the options `enable`, `helper.enable` and
-`kernel.ccacheDir` have been used switched on, with `kernelParams.psr` and `kernelParams.hpiosize` switched off
-(2.2).[^device-helper] `touch.daemon` has been used with both values.[^touch-daemon-history] The defaults
-`sensors.enable` and `camera.libcamera` are in use on the device (observed).[^observed-defaults] The other options
-whose default is off (`audio.codecPatch`, `audio.legacy`, `hibernateReboot`, `pen.*`, `digitizerd.package`) have
-never been run on Linux; they are listed in section 6.
-
-[^device-helper]: The helper there also does the pen's haptics, speed feedback and cover coupling
-    ([helper.md](helper.md)).
-
-[^touch-daemon-history]: `"iptsd"` first, `"digitizerd"` since ([digitizerd.md](digitizerd.md)).
-
-[^observed-defaults]: The screen follows the device; no purple lines in a camera application
-    ([test-results.md](test-results.md) SAM-7 and CAM-2).
+- [Module options](#module-options) · [Host example](#22-this-repository-as-an-input) · [Secure Boot](#3-secure-boot)
+- [Tested configuration](#4-status) · [Development workflow](#51-module-development-loop) · [Remaining checks](#6-remaining-checks)
 
 ## 1. The flake of this repository
 
@@ -55,6 +39,12 @@ commit `ea852b4e…` named in [kernel/README.md](../kernel/README.md)). `flake.l
 The module builds with the consumer's `pkgs`, so this repository's `nixpkgs` only serves the `packages` output.
 A consumer sets `inputs.nixpkgs.follows`.
 
+### Module options
+
+All option names below are relative to `hardware.surface-pro-9`. Start with `hardware.surface-pro-9.enable = true;`.
+
+#### Kernel and display
+
 | Option | Default | What it does | Source file (referenced, not copied) |
 |---|---|---|---|
 | `enable` | false | The switch for everything below. On, it sets `hardware.enableRedistributableFirmware` (mkDefault) and puts `pinctrl_tigerlake` into the initrd[^pinctrl-initrd] | the intent of `userspace/platform/initramfs/` |
@@ -65,10 +55,23 @@ A consumer sets `inputs.nixpkgs.follows`.
 | `display.psr1` | `!kernel.enable` | PSR1 only on the internal panel without a kernel parameter, through debugfs:[^psr1-debugfs] what `i915.enable_psr=1` does, without the parameter's taint. With this repository's kernel it is not needed (patch 0014). On the device: unverified | `psr/`, `udev/rules.d/61-sp9-psr1.rules` |
 | `kernelParams.psr` | false | Adds `i915.enable_psr=1`, an unsafe i915 option, so the kernel is tainted on every boot.[^psr-taint] Not needed with this repository's kernel, where patch 0014 turns PSR2 off (boot measurement; no flicker noticed, observed).[^psr-boot] With a distribution kernel `display.psr1` does the same without the taint; this option is for a kernel where debugfs cannot be written (lockdown) | option description |
 | `kernelParams.hpiosize` | true | false drops only `pci=hpiosize=0`. 7.3.4 reserves the 0x1800 range through `PCHRESV`, so the parameter is not needed with this kernel (boot measurement with false).[^hpiosize-boot] GPEs on a USB-C connection are unverified (DSP-5) | option description |
+
+#### Touch, pen and sensors
+
+| Option | Default | What it does | Source file (referenced, not copied) |
+|---|---|---|---|
 | `touch.enable` | true | Touch and pen from the digitizer's raw data, by the daemon `touch.daemon` names, and the libinput quirk for the pen's tip threshold as `/etc/libinput/local-overrides.quirks`[^quirk] | `libinput/sp9-stylus.quirks` |
-| `touch.daemon` | `"iptsd"` | `"iptsd"`: `services.iptsd.enable` with `pkgs.iptsd` patched by [`userspace/iptsd`](../userspace/iptsd/README.md), and the preset as `/etc/iptsd.d/surface-pro-9.conf`.[^iptsd-preset] `"digitizerd"`: the single service `sp9-digitizerd.service` (`multi-user.target`), its D-Bus policy and the `uinput` module; iptsd is then neither built nor installed.[^digitizerd-mode] The input devices have the same names with both | `iptsd/surface-pro-9.conf`; `helper/crates/sp9-digitizerd`, [digitizerd.md](digitizerd.md) section 12 |
+| `touch.daemon` | `"iptsd"` | `"iptsd"`: `services.iptsd.enable` with `pkgs.iptsd` patched by [`userspace/iptsd`](../userspace/iptsd/README.md), and the preset as `/etc/iptsd.d/surface-pro-9.conf`.[^iptsd-preset] `"digitizerd"`: the single service `sp9-digitizerd.service` (`multi-user.target`), its D-Bus policy and the `uinput` module; iptsd is then neither built nor installed.[^digitizerd-mode] The input devices have the same names with both | `iptsd/surface-pro-9.conf`; `helper/crates/sp9-digitizerd`, [Daemon setup](digitizerd.md) |
 | `digitizerd.package` | false | With `touch.daemon = "iptsd"`: installs the `sp9-digitizerd` package (the daemon, the replay tool, the unit) next to iptsd. Nothing starts the unit | [digitizerd.md](digitizerd.md) |
 | `sensors.enable` | true | `hardware.sensor.iio.enable` (mkDefault; iio-sensor-proxy) and the udev rule that writes the accelerometer's change sensitivity as 0 (`services.udev.packages`); without the rule the proxy gets only 0 from this sensor hub.[^sensors-why] On the device: the sensitivity reads 0 after boot (measured) and the screen follows the device (observed, SAM-7).[^sensors-device] The state after a suspend is unverified | `udev/rules.d/61-sp9-sensors.rules` |
+| `pen.enable` | false | The pen tools in PATH (`pen-haptic`, `surface-pen-connect`, `surface-pen-feedback`) | `userspace/pen/` |
+| `pen.connectService` | false | The unit through `systemd.packages` (only ExecStart is rewritten to the store path), `wantedBy = multi-user.target`, `hardware.bluetooth.enable` (mkDefault). Implies `pen.enable` | `userspace/pen/systemd/surface-pen-connect.service` |
+| `pen.feedbackService` | false | The unit `surface-pen-feedback` through `systemd.packages` (ExecStart rewritten to the store path), `wantedBy = multi-user.target`. It feeds the pen's speed back to the digitizer, which the Slim Pen 2 needs for its continuous haptic waveforms.[^feedback-unit] Together with `helper.enable` the unit is only installed, not started at boot, and a warning is printed.[^feedback-helper] Implies `pen.enable` | `userspace/pen/systemd/surface-pen-feedback.service` |
+
+#### Audio and cameras
+
+| Option | Default | What it does | Source file (referenced, not copied) |
+|---|---|---|---|
 | `speakers.enable` | true | `services.pipewire.configPackages`, `services.pipewire.wireplumber.configPackages`.[^speakers-plumbing] The filter sink "Speakers" and `sp9_speaker_raw` appear. A user unit, `sp9-speaker-raw-volume`, puts the raw sink at 100 % after every WirePlumber start | `pipewire/…/60-sp9-speakers.conf`, `wireplumber/…/60-sp9-speaker-raw.conf`, `pipewire/sp9-speaker-raw-volume` |
 | `microphone.enable` | true | A WirePlumber rule sets the first-use gain of the internal microphones to +30 dB (`Capture` +30 dB, `Mic Boost` 0 dB). WirePlumber's default of 100 % is +60 dB and clips (measured, AUD-3). It applies only to an account with no stored value | `wireplumber/…/60-sp9-mic.conf` |
 | `audio.codecPatch` | `"none"` | `"pins"`: the firmware (the pin defaults of the Windows driver) goes into `hardware.firmware` (uncompressed) and the modprobe line into `boot.extraModprobeConfig`. On this device `"pins"` changes nothing[^pins-noop] | `optional/firmware/sp9-alc274-pins.fw`, `optional/modprobe.d/sp9-alc274-pins.conf` |
@@ -77,12 +80,14 @@ A consumer sets `inputs.nixpkgs.follows`.
 | `camera.pipewire` | true | false disables WirePlumber's libcamera monitor, which otherwise keeps the rear sensor powered; for measuring standby power[^camera-pipewire] | option description |
 | `camera.libcamera` | true | Builds PipeWire and WirePlumber against libcamera 0.8.0 with the patches of [`userspace/libcamera`](../userspace/libcamera/README.md) and uses them for the session.[^libcamera-session] What it changes: no purple lines, exposure that settles, autofocus for the rear camera, a rear lens that is powered only while streaming ([research/gaps/camera.md](research/gaps/camera.md) section 6). In use on the device (observed in a camera application, CAM-2); rear focus is unverified | `userspace/libcamera/` |
 | `camera.mainsFrequency` | 60 | Mains frequency of the lighting, 50 or 60. With `camera.libcamera` the exposure time stays at a multiple of the flicker period (10 ms or 8.33 ms) once it reaches one | option description |
+
+#### Helper, diagnostics and hibernation
+
+| Option | Default | What it does | Source file (referenced, not copied) |
+|---|---|---|---|
+| `helper.enable` | false | `sp9-helperd` (started with `multi-user.target`), the package (`sp9-ctl`, `sp9-settings`) in PATH, polkit and `surface_aggregator_cdev`.[^helper-wiring] It also does the pen: inking haptics and the pen speed to the digitizer (in place of `pen.feedbackService`), and coupling a pen put into the cover's pen slot, which needs Bluetooth and this repository's kernel (patch 0023).[^helper-pen] Runs on the device; per-feature status is in [helper-reference.md](helper-reference.md) | `helper/`, [helper.md](helper.md) |
 | `diagnostics.enable` | true | Puts the tools that the test plan and the collector call into the system PATH.[^diagnostics-tools] Without them the corresponding sections of the collector stay empty | the tools section of [test-plan.md](test-plan.md) |
 | `hibernateReboot` | false | `/etc/systemd/sleep.conf.d/sp9-hibernate-reboot.conf` | `optional/sleep.conf.d/` |
-| `pen.enable` | false | The pen tools in PATH (`pen-haptic`, `surface-pen-connect`, `surface-pen-feedback`) | `userspace/pen/` |
-| `pen.connectService` | false | The unit through `systemd.packages` (only ExecStart is rewritten to the store path), `wantedBy = multi-user.target`, `hardware.bluetooth.enable` (mkDefault). Implies `pen.enable` | `userspace/pen/systemd/surface-pen-connect.service` |
-| `pen.feedbackService` | false | The unit `surface-pen-feedback` through `systemd.packages` (ExecStart rewritten to the store path), `wantedBy = multi-user.target`. It feeds the pen's speed back to the digitizer, which the Slim Pen 2 needs for its continuous haptic waveforms.[^feedback-unit] Together with `helper.enable` the unit is only installed, not started at boot, and a warning is printed.[^feedback-helper] Implies `pen.enable` | `userspace/pen/systemd/surface-pen-feedback.service` |
-| `helper.enable` | false | `sp9-helperd` (started with `multi-user.target`), the package (`sp9-ctl`, `sp9-settings`) in PATH, polkit and `surface_aggregator_cdev`.[^helper-wiring] It also does the pen: inking haptics and the pen speed to the digitizer (in place of `pen.feedbackService`), and coupling a pen put into the cover's pen slot, which needs Bluetooth and this repository's kernel (patch 0023).[^helper-pen] Runs on the device; per-feature status is in [helper-reference.md](helper-reference.md) | `helper/`, [helper.md](helper.md) |
 
 [^pinctrl-initrd]: This kernel has `PINCTRL_TIGERLAKE=m`, so the initrd entry is valid and the module is loaded
     there.
@@ -353,9 +358,23 @@ State on the device (measured): `bootctl status` prints `Secure Boot: disabled (
 
 ## 4. Status
 
-1. The device runs NixOS from a host flake as in section 2 and boots this repository's kernel (7.3.4).
-2. Test results are in [test-results.md](test-results.md).
-3. The checks that remain on the Nix side are in section 6.
+The Nix code here has been evaluated and built on Linux, and the device boots the resulting kernel (7.3.4).
+`nix flake check` passes and `flake.lock` is committed. On the device the options `enable`, `helper.enable` and
+`kernel.ccacheDir` have been used switched on, with `kernelParams.psr` and `kernelParams.hpiosize` switched off
+(2.2).[^device-helper] `touch.daemon` has been used with both values.[^touch-daemon-history] The defaults
+`sensors.enable` and `camera.libcamera` are in use on the device (observed).[^observed-defaults] The other options
+whose default is off (`audio.codecPatch`, `audio.legacy`, `hibernateReboot`, `pen.*`, `digitizerd.package`) have
+never been run on Linux; they are listed in section 6.
+
+[^device-helper]: The helper there also does the pen's haptics, speed feedback and cover coupling
+    ([helper.md](helper.md)).
+
+[^touch-daemon-history]: `"iptsd"` first, `"digitizerd"` since ([digitizerd.md](digitizerd.md)).
+
+[^observed-defaults]: The screen follows the device; no purple lines in a camera application
+    ([test-results.md](test-results.md) SAM-7 and CAM-2).
+
+See the [test results](test-results.md) for the runs on this host.
 
 With only two boot generations (2.1), keeping a generation with the nixpkgs kernel next to this one for comparison
 takes one generation built with `hardware.surface-pro-9.kernel.enable = false`.

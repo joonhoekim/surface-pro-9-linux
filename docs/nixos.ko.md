@@ -1,26 +1,11 @@
-<!-- source-blob: 3e6847cb6683 -->
+<!-- source-blob: 044824591354 -->
 # NixOS 모듈 참조
 
-이 저장소는 NixOS를 쓰는 Surface Pro 9(Intel)용 **기기 계층**을 제공한다. 호스트 구성이 가져오는 flake 출력
-`nixosModules.default`다. 호스트 자체(사용자, 데스크톱, 디스크, 부트 로더)는 독자 자신의 flake에 속한다. 2절은 호스트가
-이 flake를 어떻게 쓰는지 보여 준다. 설치 단계는 배포판 페이지 중 하나인 [install-nixos.md](install-nixos.ko.md)에 있고,
-일반 설치 페이지는 [install.md](install.ko.md)다.
+처음 설치할 때는 [NixOS 설치 안내](install-nixos.ko.md)를 따른다. 이미 쓰는 호스트에 적용하려면 이 flake에서
+`nixosModules.default`를 가져온다. 사용자, 데스크톱, 디스크, 부트 로더는 호스트 flake에서 설정한다.
 
-여기의 Nix 코드는 리눅스에서 평가하고 빌드했으며, 기기는 그 결과로 나온 커널(7.3.4)로 부팅한다.
-`nix flake check`가 통과하고 `flake.lock`은 커밋되어 있다. 기기에서는 옵션 `enable`, `helper.enable`,
-`kernel.ccacheDir`을 켜고, `kernelParams.psr`와 `kernelParams.hpiosize`를 끈 채로 썼다
-(2.2).[^device-helper] `touch.daemon`은 두 값 모두로 썼다.[^touch-daemon-history] 기본값인
-`sensors.enable`과 `camera.libcamera`는 기기에서 쓰고 있다(관찰).[^observed-defaults] 기본값이 꺼짐인 나머지 옵션
-(`audio.codecPatch`, `audio.legacy`, `hibernateReboot`, `pen.*`, `digitizerd.package`)은 리눅스에서 실행한 적이
-없다. 6절에 올라 있다.
-
-[^device-helper]: 거기서는 도우미가 펜의 햅틱, 속도 피드백, 커버 결합도 맡는다
-    ([helper.md](helper.ko.md)).
-
-[^touch-daemon-history]: 처음에는 `"iptsd"`, 그 뒤로는 `"digitizerd"`([digitizerd.md](digitizerd.ko.md)).
-
-[^observed-defaults]: 화면이 기기 방향을 따르고, 카메라 애플리케이션에 보라색 줄이 없다
-    ([test-results.md](test-results.ko.md) SAM-7과 CAM-2).
+- [모듈 옵션](#모듈-옵션) · [호스트 예시](#22-입력으로서의-이-저장소) · [Secure Boot](#3-secure-boot)
+- [시험한 설정](#4-상태) · [모듈 개발](#51-모듈-개발-루프) · [남은 검사](#6-남은-검사)
 
 ## 1. 이 저장소의 flake
 
@@ -55,6 +40,12 @@ derivation을 빌드한다).
 모듈은 사용하는 쪽의 `pkgs`로 빌드되므로, 이 저장소의 `nixpkgs`는 `packages` 출력에만 쓰인다.
 사용하는 쪽은 `inputs.nixpkgs.follows`를 설정한다.
 
+### 모듈 옵션
+
+아래 옵션 이름 앞에는 모두 `hardware.surface-pro-9.`이 붙는다. 먼저 `hardware.surface-pro-9.enable = true;`로 모듈을 켠다.
+
+#### 커널과 디스플레이
+
 | 옵션 | 기본값 | 하는 일 | 원본 파일(복사하지 않고 참조) |
 |---|---|---|---|
 | `enable` | false | 아래 모든 것의 스위치. 켜면 `hardware.enableRedistributableFirmware`(mkDefault)를 설정하고 `pinctrl_tigerlake`를 initrd에 넣는다[^pinctrl-initrd] | `userspace/platform/initramfs/`의 의도 |
@@ -65,10 +56,23 @@ derivation을 빌드한다).
 | `display.psr1` | `!kernel.enable` | 커널 매개변수 없이 debugfs로 내장 패널에서만 PSR1을 쓴다:[^psr1-debugfs] `i915.enable_psr=1`이 하는 일을 매개변수의 taint 없이 한다. 이 저장소의 커널에서는 필요 없다(패치 0014). 기기에서: 미확인 | `psr/`, `udev/rules.d/61-sp9-psr1.rules` |
 | `kernelParams.psr` | false | 안전하지 않은 i915 옵션인 `i915.enable_psr=1`을 더하므로, 부팅할 때마다 커널이 tainted가 된다.[^psr-taint] 패치 0014가 PSR2를 끄는 이 저장소의 커널에서는 필요 없다(부팅 측정. 깜빡임을 느끼지 못함, 관찰).[^psr-boot] 배포판 커널에서는 `display.psr1`이 taint 없이 같은 일을 한다. 이 옵션은 debugfs에 쓸 수 없는 커널(lockdown)용이다 | 옵션 설명 |
 | `kernelParams.hpiosize` | true | false는 `pci=hpiosize=0`만 뺀다. 7.3.4는 `PCHRESV`로 0x1800 범위를 예약하므로 이 커널에서는 이 매개변수가 필요 없다(false로 부팅 측정).[^hpiosize-boot] USB-C 연결 시의 GPE는 미확인(DSP-5) | 옵션 설명 |
+
+#### 터치, 펜, 센서
+
+| 옵션 | 기본값 | 하는 일 | 원본 파일(복사하지 않고 참조) |
+|---|---|---|---|
 | `touch.enable` | true | 디지타이저의 원시 데이터로 하는 터치와 펜(`touch.daemon`이 가리키는 데몬이 한다), 그리고 펜 끝 문턱값용 libinput quirk를 `/etc/libinput/local-overrides.quirks`로[^quirk] | `libinput/sp9-stylus.quirks` |
-| `touch.daemon` | `"iptsd"` | `"iptsd"`: [`userspace/iptsd`](../userspace/iptsd/README.ko.md)로 패치한 `pkgs.iptsd`와 함께 `services.iptsd.enable`, 그리고 프리셋을 `/etc/iptsd.d/surface-pro-9.conf`로.[^iptsd-preset] `"digitizerd"`: 단일 서비스 `sp9-digitizerd.service`(`multi-user.target`), 그 D-Bus 정책, `uinput` 모듈. 이때 iptsd는 빌드도 설치도 하지 않는다.[^digitizerd-mode] 입력 장치 이름은 두 경우 모두 같다 | `iptsd/surface-pro-9.conf`; `helper/crates/sp9-digitizerd`, [digitizerd.md](digitizerd.ko.md) 12절 |
+| `touch.daemon` | `"iptsd"` | `"iptsd"`: [`userspace/iptsd`](../userspace/iptsd/README.ko.md)로 패치한 `pkgs.iptsd`와 함께 `services.iptsd.enable`, 그리고 프리셋을 `/etc/iptsd.d/surface-pro-9.conf`로.[^iptsd-preset] `"digitizerd"`: 단일 서비스 `sp9-digitizerd.service`(`multi-user.target`), 그 D-Bus 정책, `uinput` 모듈. 이때 iptsd는 빌드도 설치도 하지 않는다.[^digitizerd-mode] 입력 장치 이름은 두 경우 모두 같다 | `iptsd/surface-pro-9.conf`; `helper/crates/sp9-digitizerd`, [데몬 설정](digitizerd.ko.md) |
 | `digitizerd.package` | false | `touch.daemon = "iptsd"`일 때: `sp9-digitizerd` 패키지(데몬, 재생 도구, 유닛)를 iptsd 옆에 설치한다. 유닛을 시작하는 것은 없다 | [digitizerd.md](digitizerd.ko.md) |
 | `sensors.enable` | true | `hardware.sensor.iio.enable`(mkDefault; iio-sensor-proxy)과, 가속도계의 변화 감도를 0으로 쓰는 udev 규칙(`services.udev.packages`). 규칙이 없으면 프록시는 이 센서 허브에서 0만 받는다.[^sensors-why] 기기에서: 부팅 뒤 감도가 0으로 읽히고(측정) 화면이 기기 방향을 따른다(관찰, SAM-7).[^sensors-device] 절전 뒤의 상태는 미확인 | `udev/rules.d/61-sp9-sensors.rules` |
+| `pen.enable` | false | PATH의 펜 도구(`pen-haptic`, `surface-pen-connect`, `surface-pen-feedback`) | `userspace/pen/` |
+| `pen.connectService` | false | `systemd.packages`로 넣는 유닛(ExecStart만 store 경로로 바꾼다), `wantedBy = multi-user.target`, `hardware.bluetooth.enable`(mkDefault). `pen.enable`을 포함한다 | `userspace/pen/systemd/surface-pen-connect.service` |
+| `pen.feedbackService` | false | `systemd.packages`로 넣는 유닛 `surface-pen-feedback`(ExecStart를 store 경로로 바꾼다), `wantedBy = multi-user.target`. 펜의 속도를 디지타이저에 되돌려 주는데, Slim Pen 2는 연속 햅틱 파형에 이것이 필요하다.[^feedback-unit] `helper.enable`과 함께면 유닛은 설치만 되고 부팅 때 시작하지 않으며, 경고가 출력된다.[^feedback-helper] `pen.enable`을 포함한다 | `userspace/pen/systemd/surface-pen-feedback.service` |
+
+#### 오디오와 카메라
+
+| 옵션 | 기본값 | 하는 일 | 원본 파일(복사하지 않고 참조) |
+|---|---|---|---|
 | `speakers.enable` | true | `services.pipewire.configPackages`, `services.pipewire.wireplumber.configPackages`.[^speakers-plumbing] 필터 싱크 "Speakers"와 `sp9_speaker_raw`가 나타난다. 사용자 유닛 `sp9-speaker-raw-volume`이 WirePlumber가 시작할 때마다 원시 싱크를 100 %로 둔다 | `pipewire/…/60-sp9-speakers.conf`, `wireplumber/…/60-sp9-speaker-raw.conf`, `pipewire/sp9-speaker-raw-volume` |
 | `microphone.enable` | true | WirePlumber 규칙이 내장 마이크의 첫 사용 이득을 +30 dB로 설정한다(`Capture` +30 dB, `Mic Boost` 0 dB). WirePlumber 기본값 100 %는 +60 dB이고 클리핑된다(측정, AUD-3). 저장된 값이 없는 계정에만 적용된다 | `wireplumber/…/60-sp9-mic.conf` |
 | `audio.codecPatch` | `"none"` | `"pins"`: 펌웨어(윈도우 드라이버의 핀 기본값)를 `hardware.firmware`에(압축하지 않고), modprobe 줄을 `boot.extraModprobeConfig`에 넣는다. 이 기기에서 `"pins"`는 아무것도 바꾸지 않는다[^pins-noop] | `optional/firmware/sp9-alc274-pins.fw`, `optional/modprobe.d/sp9-alc274-pins.conf` |
@@ -77,12 +81,14 @@ derivation을 빌드한다).
 | `camera.pipewire` | true | false는 WirePlumber의 libcamera 모니터를 끈다. 이것은 켜져 있으면 후면 센서에 전원이 계속 들어가게 한다. 대기 전력 측정용[^camera-pipewire] | 옵션 설명 |
 | `camera.libcamera` | true | [`userspace/libcamera`](../userspace/libcamera/README.ko.md)의 패치를 넣은 libcamera 0.8.0에 맞춰 PipeWire와 WirePlumber를 빌드하고 세션에 쓴다.[^libcamera-session] 바뀌는 것: 보라색 줄 없음, 자리 잡는 노출, 후면 카메라 자동 초점, 스트리밍 중에만 전원이 들어가는 후면 렌즈([research/gaps/camera.md](research/gaps/camera.ko.md) 6절). 기기에서 쓰고 있다(카메라 애플리케이션에서 관찰, CAM-2). 후면 초점은 미확인 | `userspace/libcamera/` |
 | `camera.mainsFrequency` | 60 | 조명의 상용 전원 주파수, 50 또는 60. `camera.libcamera`와 함께 쓰면 노출 시간이 깜빡임 주기(10 ms 또는 8.33 ms)의 배수에 한 번 닿은 뒤로는 그 배수에 머문다 | 옵션 설명 |
+
+#### 도우미, 진단, 최대 절전
+
+| 옵션 | 기본값 | 하는 일 | 원본 파일(복사하지 않고 참조) |
+|---|---|---|---|
+| `helper.enable` | false | `sp9-helperd`(`multi-user.target`과 함께 시작), PATH의 패키지(`sp9-ctl`, `sp9-settings`), polkit, `surface_aggregator_cdev`.[^helper-wiring] 펜도 맡는다: 필기 햅틱과 디지타이저로 보내는 펜 속도(`pen.feedbackService` 대신), 그리고 커버의 펜 슬롯에 넣은 펜의 결합. 결합에는 블루투스와 이 저장소의 커널(패치 0023)이 필요하다.[^helper-pen] 기기에서 돈다. 기능별 상태는 [helper-reference.md](helper-reference.ko.md)에 있다 | `helper/`, [helper.md](helper.ko.md) |
 | `diagnostics.enable` | true | 시험 계획과 수집기가 부르는 도구를 시스템 PATH에 넣는다.[^diagnostics-tools] 이것이 없으면 수집기의 해당 절이 비어 있다 | [test-plan.md](test-plan.ko.md)의 도구 절 |
 | `hibernateReboot` | false | `/etc/systemd/sleep.conf.d/sp9-hibernate-reboot.conf` | `optional/sleep.conf.d/` |
-| `pen.enable` | false | PATH의 펜 도구(`pen-haptic`, `surface-pen-connect`, `surface-pen-feedback`) | `userspace/pen/` |
-| `pen.connectService` | false | `systemd.packages`로 넣는 유닛(ExecStart만 store 경로로 바꾼다), `wantedBy = multi-user.target`, `hardware.bluetooth.enable`(mkDefault). `pen.enable`을 포함한다 | `userspace/pen/systemd/surface-pen-connect.service` |
-| `pen.feedbackService` | false | `systemd.packages`로 넣는 유닛 `surface-pen-feedback`(ExecStart를 store 경로로 바꾼다), `wantedBy = multi-user.target`. 펜의 속도를 디지타이저에 되돌려 주는데, Slim Pen 2는 연속 햅틱 파형에 이것이 필요하다.[^feedback-unit] `helper.enable`과 함께면 유닛은 설치만 되고 부팅 때 시작하지 않으며, 경고가 출력된다.[^feedback-helper] `pen.enable`을 포함한다 | `userspace/pen/systemd/surface-pen-feedback.service` |
-| `helper.enable` | false | `sp9-helperd`(`multi-user.target`과 함께 시작), PATH의 패키지(`sp9-ctl`, `sp9-settings`), polkit, `surface_aggregator_cdev`.[^helper-wiring] 펜도 맡는다: 필기 햅틱과 디지타이저로 보내는 펜 속도(`pen.feedbackService` 대신), 그리고 커버의 펜 슬롯에 넣은 펜의 결합. 결합에는 블루투스와 이 저장소의 커널(패치 0023)이 필요하다.[^helper-pen] 기기에서 돈다. 기능별 상태는 [helper-reference.md](helper-reference.ko.md)에 있다 | `helper/`, [helper.md](helper.ko.md) |
 
 [^pinctrl-initrd]: 이 커널은 `PINCTRL_TIGERLAKE=m`이므로 initrd 항목이 유효하고 모듈이 거기서 로드된다.
 
@@ -345,9 +351,23 @@ UEFI에서 꺼져 있다.
 
 ## 4. 상태
 
-1. 기기는 2절과 같은 호스트 flake로 NixOS를 돌리고 이 저장소의 커널(7.3.4)로 부팅한다.
-2. 시험 결과는 [test-results.md](test-results.ko.md)에 있다.
-3. Nix 쪽에 남은 검사는 6절에 있다.
+여기의 Nix 코드는 리눅스에서 평가하고 빌드했으며, 기기는 그 결과로 나온 커널(7.3.4)로 부팅한다.
+`nix flake check`가 통과하고 `flake.lock`은 커밋되어 있다. 기기에서는 옵션 `enable`, `helper.enable`,
+`kernel.ccacheDir`을 켜고, `kernelParams.psr`와 `kernelParams.hpiosize`를 끈 채로 썼다
+(2.2).[^device-helper] `touch.daemon`은 두 값 모두로 썼다.[^touch-daemon-history] 기본값인
+`sensors.enable`과 `camera.libcamera`는 기기에서 쓰고 있다(관찰).[^observed-defaults] 기본값이 꺼짐인 나머지 옵션
+(`audio.codecPatch`, `audio.legacy`, `hibernateReboot`, `pen.*`, `digitizerd.package`)은 리눅스에서 실행한 적이
+없다. 6절에 올라 있다.
+
+[^device-helper]: 거기서는 도우미가 펜의 햅틱, 속도 피드백, 커버 결합도 맡는다
+    ([helper.md](helper.ko.md)).
+
+[^touch-daemon-history]: 처음에는 `"iptsd"`, 그 뒤로는 `"digitizerd"`([digitizerd.md](digitizerd.ko.md)).
+
+[^observed-defaults]: 화면이 기기 방향을 따르고, 카메라 애플리케이션에 보라색 줄이 없다
+    ([test-results.md](test-results.ko.md) SAM-7과 CAM-2).
+
+이 구성에서 실행한 시험은 [시험 결과](test-results.ko.md)에 있다.
 
 부트 세대가 둘뿐이므로(2.1), 비교를 위해 이 커널 옆에 nixpkgs 커널 세대를 두려면
 `hardware.surface-pro-9.kernel.enable = false`로 빌드한 세대 하나가 필요하다.

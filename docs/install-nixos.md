@@ -1,8 +1,12 @@
 # NixOS
 
-NixOS next to Windows, then this repository's kernel and NixOS module. **Supported**; the device this project is
-developed on runs it, and [hardware-status.md](hardware-status.md) was measured on it. Overview and checks:
-[install.md](install.md); module options: [nixos.md](nixos.md).
+**Supported.** The development device runs NixOS alongside Windows. The measurements in
+[hardware-status.md](hardware-status.md) come from that setup.
+
+- **First installation.** [Prepare the device](#1-prepare-the-device), install NixOS with its distribution kernel,
+  then enable this repository's module and kernel. Finish with [verification](#5-verify).
+- **Already installed.** [Go back](#6-going-back), [maintain the installation](#7-after-installation)
+  or look up [module options](nixos.md).
 
 This page covers only what is specific to this device; it assumes the
 [NixOS manual](https://nixos.org/manual/nixos/stable/#sec-installation)'s installation chapter and flakes. The
@@ -292,7 +296,7 @@ sudo surface-pro-9-linux/tools/linux/post-install-check.sh
 less ~/sp9-check-*/summary.txt
 ```
 
-What to expect first is in [install.md](install.md#known-limits-you-will-meet-first).
+What to expect first is in [device behaviour](install-reference.md#known-limits-you-will-meet-first).
 
 ## 6. Going back
 
@@ -324,7 +328,7 @@ What to expect first is in [install.md](install.md#known-limits-you-will-meet-fi
 
 ## 7. After installation
 
-- **Firmware updates** come through Windows Update, if Windows is kept ([install.md](install.md#known-limits-you-will-meet-first)).
+- **Firmware updates** come through Windows Update, if Windows is kept ([device behaviour](install-reference.md#known-limits-you-will-meet-first)).
 - **Free space on `/boot`**: check `df -h /boot` now and then if `/boot` is the EFI system partition.
 - **Working on the kernel.** Rebuilding the whole kernel for every driver change is slow;
   [nixos.md](nixos.md) describes a loop that rebuilds single modules against the booted kernel

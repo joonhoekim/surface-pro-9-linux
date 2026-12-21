@@ -1,20 +1,29 @@
 # Hardware status
 
-What each part does on Linux, in detail; the short table is in the [README](../README.md#hardware-status).
+For a short verdict on each part, see the [overview](../README.md#hardware-status).
+For measurements and limitations, choose a topic.
 
-| | |
+- **Screen and input** — [Display](#display) · [Touch](#touch) · [Slim Pen 2](#pen-slim-pen-2) · [Type Cover](#type-cover) · [Buttons and lid](#buttons-tablet-mode-and-lid) · [Sensors](#ambient-light-and-orientation-sensors)
+- **Video and audio** — [Cameras](#cameras) · [Speakers](#speakers) · [Microphones](#microphones) · [Other outputs](#other-outputs)
+- **Power and heat** — [Charging](#battery-and-charging) · [Fan and temperatures](#fan-and-temperatures) · [Performance profiles](#performance-profiles-and-heat) · [Suspend](#suspend)
+- **Connections and settings** — [USB-C](#usb-c) · [Wi-Fi](#wi-fi) · [Bluetooth](#bluetooth) · [Device helper](#device-helper) · [Other](#other)
+
+## Test conditions
+
+| Component | Tested configuration |
 |---|---|
+| Device | One Intel Surface Pro 9 (i5-1235U, 16 GB RAM, 256 GB storage) |
 | System | NixOS, this repository's kernel 7.3.4 (stable v7.3.4 + linux-surface 7.3 + [patches](../kernel/README.md) 0001–0026)[^later-patches] |
 | Firmware | UEFI 24.103.143, SAM 6.603.139 |
 | Accessories | Type Cover attached, Slim Pen 2 |
 | Options | The NixOS module's, `hardware.surface-pro-9.*` ([nixos.md](nixos.md)); other distributions install the same files ([install.md](install.md)) |
 | Other distributions | The packaged routes were checked once each; see [install.md](install.md#support) and the tables at the end of [test-results.md](test-results.md) |
 
-Evidence terms: **measured** (logs, numbers), **observed** (seen, heard or felt on the device), **inferred** (a
-conclusion about a cause or effect that was not tried), **unverified** (not tested yet, which is not a failure; most
-are manual tests). Test IDs (`PEN-1`, …) are defined in [test-plan.md](test-plan.md) and their results are in
-[test-results.md](test-results.md); patch numbers refer to [kernel/PROVENANCE.md](../kernel/PROVENANCE.md). Where
-documents disagree, those two win.
+**Measured** means recorded in logs or numbers. **Observed** means seen, heard or felt on the device.
+**Inferred** marks an explanation that has yet to be tested. **Unverified** marks a test still to run.
+
+The [test plan](test-plan.md) defines each ID. When records disagree, use the [test results](test-results.md)
+for outcomes and the [patch list](../kernel/PROVENANCE.md) for kernel changes.
 
 [^later-patches]: Most results were measured on kernels with 0001–0022. The later patches matter only for the pen's
     cover coupling and reconnection (0023, 0024, Bluetooth), for the gain range of the camera sensors (0025,
@@ -28,14 +37,17 @@ Verdict: works.[^display-open] Tests: DSP-1 pass, DSP-2 pass, DSP-3 pass.
 
 - **Measured.** Driver i915. With no `i915.enable_psr` parameter the panel runs PSR1 and `tainted` is 0; giving
   the parameter taints the kernel.[^psr-measurement] FBC is off because of PSR1. While the screen is updating the
-  PSR state is almost always IDLE, and idle the package draws 1.6 W.[^display-power] The EDID and the runtime VBT are
+  PSR state is almost always IDLE, and idle the package draws 1.6 W.[^display-power]
+- **Measured, modes.** The EDID and the runtime VBT are
   identical to the ones read on Windows. Modes 2880×1920@60 (preferred) and @120 are both exposed, `vrr_capable` = 1,
   `vrr_range` 30–120, DRRS is not enabled. Switching between 60 and 120 Hz works (10/10) and is a full modeset,
   since the link rate changes: the screen is dark for about 1.1 s each time.[^refresh-switch] At 120 Hz with VRR
-  on there were no display errors over 16 boots. PSR depends on the desktop's VRR setting: with VRR on, i915
+  on there were no display errors over 16 boots.
+- **Measured, panel self-refresh.** PSR depends on the desktop's VRR setting: with VRR on, i915
   keeps PSR disabled at both 60 and 120 Hz; with VRR off, PSR1 is enabled at both rates and the panel
   self-refreshes on a static screen (87 % of samples in SRDENT at 60 Hz; 42 % and 33 % of samples during
-  ordinary use at 120 and 60 Hz). 120 Hz with VRR off also runs without i915 errors.[^psr-vrr] Backlight: only
+  ordinary use at 120 and 60 Hz). 120 Hz with VRR off also runs without i915 errors.[^psr-vrr]
+- **Measured, backlight.** Only
   `intel_backlight` (type raw, max 96000); a written
   value is read back from `actual_brightness`, 0 and 1 included, and the driver leaves the backlight enabled at 0.
 - **Observed.** With VRR off (PSR1) on battery, 5 minutes each at 120 and 60 Hz of typing, scrolling and a
@@ -149,8 +161,11 @@ below were taken with iptsd.
 
 ## Pen (Slim Pen 2)
 
-Verdict: works: writing, barrel button, eraser end, and with the device helper haptics, cover coupling and
-reconnection.[^pen-open] Tests: PEN-1 to PEN-9 pass.
+Writing, the barrel button and the eraser work without Bluetooth. Pair the pen to use the tail button,
+battery level and haptics. For reconnection after idle, [bond through the cover](helper.md#pen).[^pen-open]
+PEN-1 to PEN-9 passed.
+
+### Writing, pressure and tilt
 
 - **Observed, writing.** With the pen patches for iptsd ([userspace/iptsd](../userspace/iptsd/README.md),
   0001–0017) handwriting in a drawing application is good.[^writing-feel] Drawing with the barrel button held
@@ -170,14 +185,21 @@ reconnection.[^pen-open] Tests: PEN-1 to PEN-9 pass.
   is within 1° (PEN-2).[^tilt-check]
 
 - **Optional, unverified on the device.** `sp9-digitizerd` can report the pen position a few milliseconds
-  ahead (`sp9-ctl pen predict`, off by default; measured by replay only, [digitizerd.md](digitizerd.md)
-  section 13).
+  ahead (`sp9-ctl pen predict`, off by default; measured by replay only, [position prediction](digitizerd-internals.md#13-position-prediction)).
+
+### Haptics
+
 - **Observed, haptics.** A click sent with output report 65 is felt. The continuous ink waveform is felt during
   strokes, almost as on Windows, once the host feeds the pen's speed back to the digitizer.[^haptic-reports] The
   device helper does this with `sp9-ctl pen ink on`: the pen vibrates while drawing and stops on lift (observed,
   with the helper alone); `surface-pen-feedback` is the standalone alternative. Faster strokes feel stronger
   (observed). The helper's strength setting is the intensity byte written to the pen, as on Windows
   (observed).[^haptic-strength] Without that feedback the continuous waveform is not felt.[^no-feedback]
+- **With the eraser end** there is no continuous vibration, on Windows as on Linux (observed); only a click is
+  felt, and the helper writes one at eraser touch-down (observed: one click, as intended).
+
+### Bluetooth pairing and reconnection
+
 - **Measured.** Tail button: single click Meta+F20, double click Meta+F19, long press Meta+F18. Pairing by
   hand works (2/2).[^manual-pairing] BlueZ and UPower then
   show the pen's battery level. The pen disconnects by itself after 50–80 s without use (reason 0x13, as on
@@ -217,8 +239,8 @@ reconnection.[^pen-open] Tests: PEN-1 to PEN-9 pass.
     by patch 0023 with Pairing Failed (OOB Not Available) instead of falling back to Just Works (measured with
     `btmon`, twice in a row).[^fail-closed]
 
-- **With the eraser end** there is no continuous vibration, on Windows as on Linux (observed); only a click is
-  felt, and the helper writes one at eraser touch-down (observed: one click, as intended).
+### Known limitations
+
 - **Does not work.**
   - Reconnection of a pen bonded in pairing mode. After its idle disconnect the pen does not advertise
     again.[^no-advertise] To use the Bluetooth features again the pen has to be put in pairing mode again. The pen
@@ -233,6 +255,8 @@ reconnection.[^pen-open] Tests: PEN-1 to PEN-9 pass.
   `surface-pen-feedback.service` and the option `pen.feedbackService` as installed. The responder and Secure
   Connections paths of patch 0023 (compile-tested only). The helper's guard on a coupling link through the pen's
   private address (tested with fakes only).[^private-address]
+
+### Pen drivers and services
 
 - **Responsible.** iptsd with the patches of `userspace/iptsd`, or `sp9-digitizerd`, for drawing; the libinput
   quirk of `userspace/platform` for the tip threshold. Drawing does not need Bluetooth; the tail button, the

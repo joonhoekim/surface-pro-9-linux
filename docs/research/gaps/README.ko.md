@@ -1,30 +1,33 @@
-<!-- source-blob: ff89952adfd2 -->
+<!-- source-blob: 3a303467d98d -->
 # 윈도우 기준과 리눅스 사이의 차이
 
-같은 기기의 윈도우(그 동작, 설정, 드라이버 패키지), 펌웨어, ACPI 테이블을 기준으로 삼고, linux-surface(7.3 패치, base v7.3.4)와 iptsd를 그에 견준다.
-각 문서는 한 영역의 차이, 그것을 메우는 방법, 리눅스에서 측정한 것을 적는다. 아래 표는 차이를 비용 순으로 늘어놓고, 마지막 열은 각 차이가 어디까지 왔는지다.
-문서가 "확신도"를 확인됨으로 적은 곳은 그 항목을 윈도우 쪽 값과 리눅스 소스 양쪽에 대조했다는 뜻이다.
+현재 리눅스에서 쓸 수 있는 기능은 [하드웨어 상태](../../hardware-status.ko.md)에서 확인한다.
+이 문서는 처음 발견한 차이와 수정 내용, 남은 문제를 정리한다. 아래에서 부품을 고르거나
+[작업 순서](#차이를-메우는-순서)를 확인할 수 있다.
 
-리눅스 쪽은 이 저장소의 커널(7.3.4 = v7.3.4 + linux-surface 7.3 + `kernel/patches`)로 부팅한 NixOS에서 측정했다.[^patch-ranges]
-결과는 각 문서의 "리눅스에서" 열과 리눅스 확인 절에 있다. **측정**은 로그나 수치에서 읽었다는 뜻이고, **관찰**은 기기에서 보거나 듣거나 느꼈다는 뜻이며,
-**추정**은 원인이나 결과를 실행해 보지 않고 이끌어 냈다는 뜻이고, **미확인**은 아직 시험하지 않았다는 뜻이다(실패가 아니다). 지금까지 손으로 확인한 것: 펜(그리기 앱에서
-필기, 측면 버튼, 지우개 끝, 페어링, 꼬리 버튼, 햅틱, 커버 결합), 일상 사용에서의 터치, 카메라 앱에서 두 카메라와 그 프라이버시 LED, 기기를 돌려서 화면 회전, 덮개 열고 닫기, 사용 중 깜빡임, 키보드 백라이트, 커버 떼기와 접기, 커버를 뗀 채 버튼, 충전기 꽂기, 두 USB-C 포트에서 외부 디스플레이와 DP MST로 두 화면, 세어 본 가벼운 탭과 스와이프, 펜이 호버하는 동안 손바닥 무시, 손으로 든 펜 기울기, 블루투스 마우스와 이어셋, 필터를 거친 스피커 청취, 반향 제거 소스로 재생 중 말하기. 시험 ID별 기록은 [docs/test-results.md](../../test-results.ko.md)에 있다.
+| 항목 | 리눅스와 비교 | 윈도우의 동작 |
+|---|---|---|
+| 펜과 터치 | [입력 처리](pen-touch.ko.md) · [BLE 트레이스](pen-ble-trace.ko.md) · [햅틱, 본딩, 재연결](pen-vendor-exchange.ko.md) | [입력](../control/input.ko.md) |
+| 카메라 | [센서와 영상 처리](camera.ko.md) | [카메라 제어](../control/camera.ko.md) |
+| SAM과 플랫폼 | [플랫폼 장치](sam-platform.ko.md) | [Type Cover](../control/typecover.ko.md) · [충전](../control/battery-charging.ko.md) |
+| 오디오 | [스피커와 마이크](audio.ko.md) | [윈도우 오디오 설정](audio.ko.md#1-윈도우-기준) |
+| 디스플레이와 전력 | [그래픽, 전력, 절전](display-power.ko.md) | [디스플레이](../control/display.ko.md) · [전력과 발열](../control/power-thermal.ko.md) · [절전](../control/standby.ko.md) |
 
-| 영역 | 문서 |
-|---|---|
-| 펜과 터치 | [pen-touch.md](pen-touch.ko.md) |
-| 카메라 | [camera.md](camera.ko.md) |
-| SAM과 플랫폼 | [sam-platform.md](sam-platform.ko.md) |
-| 오디오 | [audio.md](audio.ko.md) |
-| 디스플레이, 그래픽, 전력 | [display-power.md](display-power.ko.md) |
-| 펜 BLE 트레이스(윈도우 ETW) | [pen-ble-trace.md](pen-ble-trace.ko.md) |
-| 펜: 연속 햅틱, 커버 슬롯 결합, 재연결, 연결 때의 16 B 교환 | [pen-vendor-exchange.md](pen-vendor-exchange.ko.md) |
+## 비교 결과 읽는 법
 
-시험은 [../../test-plan.md](../../test-plan.ko.md)에 정의되어 있다; 사람 없이 도는 설치 뒤 확인은 [`tools/linux/post-install-check.sh`](../../../tools/linux/post-install-check.sh)다. 펜 사용자 공간 시제품은 [userspace/pen/](../../../userspace/pen/README.ko.md)에 있다.
+같은 기기의 윈도우 설정과 드라이버 패키지, 펌웨어, ACPI 테이블을 기준으로 삼았다.
+비교 대상은 Linux v7.3.4에 linux-surface 7.3 패치를 적용한 커널과 iptsd다.
+확신도가 **확인됨**이면 윈도우에서 읽은 값과 리눅스 소스를 모두 대조했다는 뜻이다.
+마지막 열은 이 저장소의 커널로 부팅한 NixOS에서 확인한 결과다.[^patch-ranges]
+
+- [하드웨어 시험 조건](../../hardware-status.ko.md#시험-조건)에서 측정, 관찰, 추정, 미확인을 구분한다.
+- [시험 절차](../../test-plan.ko.md)와 [시험 기록](../../test-results.ko.md)에서 기기로 확인한 내용을 볼 수 있다.
+- [설치 후 점검 스크립트](../../../tools/linux/post-install-check.sh) · [펜 도구 시제품](../../../userspace/pen/README.ko.md)
 
 ## 차이를 메우는 순서
 
-근거가 확인된 것 가운데 싼 것부터.
+근거를 확인한 문제 중 예상 작업량이 작은 것부터 정리했다. 차이 열은 처음 발견한 문제를 설명한다.
+해결 여부는 마지막 열에서 확인한다.
 
 | 순서 | 차이 | 메우는 방법 | 종류 | 확신도 | 리눅스 7.3.4에서 |
 |---|---|---|---|---|---|
@@ -46,19 +49,28 @@
 | 15 | 가만히 있는 기기를 방향이 따라가지 않는다: 센서 허브가 감도보다 큰 변화 뒤에만 리포트를 보내므로 iio-sensor-proxy가 (0, 0, 0)을 읽는다 | 가속도계의 감도를 0으로 쓰는 udev 규칙(옵션 `sensors.enable`) | 설정 | 확인됨 | 측정: 부팅 뒤 0, 8.5 Hz로 리포트, 0.7 s 안에 방향. 관찰: iio-sensor-proxy를 읽는 컴포지터에서 화면이 기기를 따라 돈다(SAM-7). 조도 센서는 가리고 치우는 것을 따라간다(측정, DSP-4). 절전 뒤 상태는 미확인이다 |
 | 16 | IR 카메라가 없다: 메인라인에도 linux-surface 패치에도 VD55G0 드라이버가 없다 | linux-surface/kernel#164에서 손본 ST의 VD55G0 드라이버, ipu-bridge `SMO55F0` 항목, 센서 GPIO 1의 조명, 8비트와 packed 잘림을 끝내는 IPU6 캡처 수정(패치 0027–0031) | 커널 패치(외부 + 로컬) | 기기에서 확인됨 | 측정: 센서가 probe되고(모델 ID 0x4730) CSI-2 포트 3의 미디어 그래프에 있다; 8비트와 packed 출력은 패치 0030 전까지 잘렸고 0030으로 온전하다; libcamera 90 프레임에 CSI-2 오류 0. 관찰: 조명 아래에서 어두운 방이 보인다(CAM-8; [camera.md](camera.ko.md) 차이 8). 얼굴 로그인은 제공하지 않는다 |
 
+## 커널 패치
+
 외부 저장소에 제출하는 일(PR)은 우선순위가 낮다. 패치와 설정은 이 저장소에 두고 쓴다.
 
-순서 1, 2, 3, 4, 8, 9의 커널 패치는 [kernel/](../../../kernel/README.ko.md)에 있다(0001–0014와 그 위의 0019–0022; 출처는 [PROVENANCE.md](../../../kernel/PROVENANCE.ko.md)). 항목 10과 14가 0023–0026을, 항목 16이 0027–0031을 더한다. Nix로 빌드한 커널은 이 저장소의 패치를 넣은 채로 이 기기에서 부팅한다
-(대부분의 측정은 0001–0022를 넣은 커널에서 했다; 0029는 지금까지 모듈로만 올렸다). 패치별 기기 측정은 PROVENANCE.md에 있다. "코드가 들어 있다"와
-"기능이 동작한다"는 다른 것이다: 기능이 동작하는지는 위 표의 마지막 열과 개별 문서를 읽는다.
+순서 1, 2, 3, 4, 8, 9의 커널 패치는 [kernel/](../../../kernel/README.ko.md)에 있다(0001–0014와 그 위의 0019–0022; 출처는 [PROVENANCE.md](../../../kernel/PROVENANCE.ko.md)). 항목 10과 14가 0023–0026을, 항목 16이 0027–0031을 더한다.
+이 기기는 Nix로 빌드한 커널로 부팅한다. 대부분의 시험에는 0001–0022를 썼다. IR 카메라는 처음에
+0029를 모듈로 올려 시험했고, 이후 0001–0029와 0001–0031을 넣은 커널로 부팅해 시험했다
+([CAM-8](../../hardware-status.ko.md#ir-vd55g0)).
+
+## 플랫폼 설정
 
 항목 3, 5, 6, 7과 위키의 우회책(hpiosize, pinctrl_tigerlake)은 [userspace/platform/](../../../userspace/platform/README.ko.md)에 파일로 있다(항목 6은 선택형).
 항목 6은 이 기기에서 쓸모가 없다: 핀 값이 이미 맞고 경로가 SOF가 아니라 레거시다([audio.md](audio.ko.md) 2.1, G2). `pci=hpiosize=0`이 비워 두려던 I/O 범위는
 7.3.4에서 `PCHRESV`가 예약한다(측정). 매개변수 없이 부팅하면 브리지 I/O 창이 그 범위 밖에 놓이고, s2idle과 덮개 닫기/열기 4회 동안 GPE 오류가 없다(측정, [display-power.md](display-power.ko.md) 차이 7).
 항목 3의 `i915.enable_psr=1`도 이 저장소의 커널에서는 필요 없다(위 표). `pci=hpiosize=0`은 배포판 커널과 함께 쓰는 것이다; PSR의 경우 그곳의 플랫폼 파일은 매개변수가 커널을 tainted시키므로 대신 i915 debugfs에 `FORCE_PSR1`을 쓴다(구성 요소 `psr`) ([display-power.md](display-power.ko.md) 차이 1).
 
-그 밖의 카메라 결과: INT3472 `_DSM` 클록 주파수 패치(0015, IR 카메라용 24 MHz). IR 카메라(VD55G0)는 vd55g1이 아니라 ST의 드라이버로 돈다(항목 16). OV5693 비닝 모드의 링크 주파수는 358.4 MHz로 이끌어 냈지만 그 모드를 고치는 패치는 없다: 기기에서 flip이 켜지면 모든 프레임이 `Frame sync error`로 실패한다. 패치 0020이 그 모드를 제공하지 않으므로
+## 카메라 모드
+
+패치 0015는 IR 카메라의 INT3472 `_DSM` 클록 주파수를 24 MHz로 설정한다. IR 카메라(VD55G0)는 vd55g1이 아니라 ST의 드라이버로 돈다(항목 16). OV5693 비닝 모드의 링크 주파수는 358.4 MHz로 이끌어 냈지만 그 모드를 고치는 패치는 없다: 기기에서 flip이 켜지면 모든 프레임이 `Frame sync error`로 실패한다. 패치 0020이 그 모드를 제공하지 않으므로
 720p 이하를 요청하는 앱도 전면 카메라에서 프레임을 받는다([camera.md](camera.ko.md) 3절 항목 2, 4절).
+
+## 기기 도우미
 
 9b(RAPL/EPP 프로필, VTS1 표면 온도 보호 실험), 키보드 백라이트, 화면이 꺼진 동안의 터치, 펜 햅틱(항목 12의 일부)은 기기 도우미가 사용자 공간에서 다룬다([docs/helper.md](../../helper.ko.md)).
 기기에서 도우미를 돌린 상태로 프로필별 전력 한도, 키보드 백라이트, 펜 햅틱(필기, 속도 피드백)은 확인됨; 표면 온도 보호와 화면이 꺼진 동안의 터치는 미확인이다.

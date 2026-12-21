@@ -1,9 +1,14 @@
-<!-- source-blob: 869872d2c540 -->
+<!-- source-blob: a460ae2ac1c7 -->
 # 소스에서
 
-이 저장소의 전체 커널과 두 설치 스크립트. 여기서 패키지를 내지 않는 배포판용이거나, linux-surface의 커널 대신 이
-저장소의 커널을 쓰려는 경우다. 이것보다 먼저: [기기를 준비한다](install-prepare.ko.md). 커널에 직접 서명하지 않는 한
-Secure Boot는 끈다. 개요와 점검: [install.md](install.ko.md).
+이 프로젝트에서 배포판용 패키지를 제공하지 않거나 이 저장소의 전체 커널을 쓰려면 소스에서 설치한다.
+[기기를 준비하고](install-prepare.ko.md) 배포판을 설치한다. 커널에 직접 서명하지 않는 한 Secure Boot는 끈다.
+
+1. 1–3절에 따라 커널과 플랫폼 파일을 설치하고 직접 해야 할 설정을 확인한다.
+2. 필요하면 [기기 도우미](#4-기기-도우미)나 [펜 도구](#5-펜-도구)를 설치한다.
+3. [설치를 확인한다](#6-확인과-되돌리기). 같은 절에 제거 방법도 있다.
+
+각 절의 명령은 저장소 루트에서 시작한다.
 
 **미확인:** 기기에서 한 번도 따라가 보지 않았고, 커널 빌드 스크립트는 끝까지 돌려 보지 않았다. 보고를
 환영한다([install.md](install.ko.md#본-것-보고하기)).
@@ -14,13 +19,14 @@ Secure Boot는 끈다. 개요와 점검: [install.md](install.ko.md).
 ([kernel/README.md](../kernel/README.ko.md)).
 
 [`tools/linux/build-kernel.sh`](../tools/linux/build-kernel.sh)는 고정된 소스를 받아 두 시리즈를
-`git am`으로 적용하고, 설정을 합치고 검증한 뒤, 어느 x86-64 리눅스 호스트에서든 빌드한다:
+`git am`으로 적용하고 설정을 합쳐 검증한다. 어느 x86-64 리눅스 호스트에서든 빌드할 수 있다.
+목적에 맞는 명령 하나를 고른다.
 
-```sh
-tools/linux/build-kernel.sh                  # linux-image and linux-headers .deb (Debian, Ubuntu)
-tools/linux/build-kernel.sh --tarball        # boot/ + lib/modules/ as .tar.zst for other distributions
-tools/linux/build-kernel.sh --prepare-only   # fetch, apply patches, verify the configuration; no build
-```
+| 목적 | 명령 |
+|---|---|
+| Debian이나 Ubuntu용 linux-image와 linux-headers .deb 파일 빌드 | `tools/linux/build-kernel.sh` |
+| 그 밖의 배포판용 .tar.zst 파일에 `boot/`와 `lib/modules/` 포함 | `tools/linux/build-kernel.sh --tarball` |
+| 빌드 없이 소스 다운로드, 패치 적용, 설정 검증만 진행 | `tools/linux/build-kernel.sh --prepare-only` |
 
 결과는 `SHA256SUMS`와 함께 `out/kernel/dist/`에 놓인다. 릴리스 문자열은 `7.3.4-sp9`다.
 
@@ -53,11 +59,14 @@ tools/linux/build-kernel.sh --prepare-only   # fetch, apply patches, verify the 
 설정 파일을 설치한다. 각 파일이 무엇을 고치는지는
 [userspace/platform/README.md](../userspace/platform/README.ko.md)에 있다.
 
+스크립트는 다른 SKU에서는 실행을 거부하고, 패키지 관리자를 호출하지 않으며, 빠진 의존성의 이름을 알려 준다.
+`iptsd`(linux-surface 패키지 저장소에서), PipeWire 1.0 이상, WirePlumber 0.5 이상,
+swh-plugins(Debian과 Arch에서는 `swh-plugins`, Fedora에서는 `ladspa-swh-plugins`)이 필요하다.
+
 ```sh
 cd userspace/platform
 ./install.sh --dry-run                    # print what would change
 sudo ./install.sh --without cmdline       # default components, without the kernel parameters
-sudo ./install.sh --uninstall             # remove everything the script installed
 ```
 
 - 기본 구성 요소: `iptsd`(터치 프리셋), `initramfs`(전원 버튼과 볼륨 버튼을 위한 `pinctrl_tigerlake`),
@@ -76,9 +85,6 @@ sudo ./install.sh --uninstall             # remove everything the script install
   `--with psr-param`이 대신 `i915.enable_psr=1`을 taint와 함께 더한다. 둘 다 기기에서 미확인이다.
   `sudo cat /sys/kernel/debug/dri/0000:00:02.0/i915_edp_psr_status`(`PSR mode: PSR1 enabled`)와
   `cat /proc/sys/kernel/tainted`로 점검한다.
-- 스크립트는 다른 SKU에서는 실행을 거부하고, 패키지 관리자를 호출하지 않으며, 빠진 의존성의 이름을 알려 준다.
-  필요한 것: `iptsd`(linux-surface 패키지 저장소에서), PipeWire 1.0 이상, WirePlumber 0.5 이상,
-  swh-plugins(Debian과 Arch에서는 `swh-plugins`, Fedora에서는 `ladspa-swh-plugins`).
 
 ## 3. NixOS 모듈이 하는 설정 중 직접 재현해야 하는 것
 
@@ -129,11 +135,14 @@ WirePlumber의 libcamera 모니터(WirePlumber에서 기본으로 켜짐)가 필
 ```sh
 cd helper
 cargo build --release
-cargo build --release -p sp9-settings     # optional: the settings app
+```
+
+설정 앱도 쓰려면 `cargo build --release -p sp9-settings`를 추가로 실행한다.
+터치와 펜에 계속 iptsd를 쓰려면 아래의 `sudo ./install.sh`를 `sudo ./install.sh --keep-iptsd`로 바꾼다.
+
+```sh
 sudo ./install.sh                         # /usr/local, enables and starts sp9-helperd and sp9-digitizerd, masks iptsd
-sudo ./install.sh --keep-iptsd            # or: iptsd stays the touch and pen daemon
 sp9-ctl status
-sudo ./install.sh --uninstall             # also unmasks iptsd if install.sh masked it
 ```
 
 기본으로 `install.sh`는 iptsd 대신 `sp9-digitizerd`도 설치한다([helper.md](helper.ko.md#설치)).
@@ -156,6 +165,8 @@ Python 3.10 이상. `surface-pen-connect`는 `dbus-next`가 필요하다. 디렉
 
 ## 6. 확인과 되돌리기
 
+새 커널로 부팅한 뒤 저장소 루트에서 확인한다.
+
 ```sh
 uname -r                                            # 7.3.4-sp9
 sudo tools/linux/post-install-check.sh              # report in ~/sp9-check-<host>/, summary.txt first
@@ -165,5 +176,11 @@ sudo tools/linux/post-install-check.sh              # report in ~/sp9-check-<hos
 [install.md](install.ko.md#설치-점검). 하드웨어에서 기대할 것은
 [hardware-status.md](hardware-status.ko.md)에 있다.
 
-되돌리기: 부트 로더 메뉴에서 이전 커널로 부팅하고, 커널 패키지를 제거하고
-(`sudo apt remove linux-image-7.3.4-sp9 linux-headers-7.3.4-sp9`), 두 `install.sh --uninstall`을 모두 실행한다.
+**되돌리려면** 부트 로더 메뉴에서 이전 커널로 부팅한다. .deb 패키지로 설치했다면
+`sudo apt remove linux-image-7.3.4-sp9 linux-headers-7.3.4-sp9`로 제거한다.
+저장소 루트에서 설치에 사용한 스크립트에 해당하는 제거 명령을 실행한다.
+
+```sh
+(cd helper && sudo ./install.sh --uninstall)               # only if installed, also unmasks iptsd if the installer masked it
+(cd userspace/platform && sudo ./install.sh --uninstall)   # remove the platform files
+```

@@ -60,9 +60,10 @@ const KO_PREFIX = "ko";
 
 /** Group of a file under docs/: first matching rule; anything else lands in "more". */
 const DOCS_GROUPS: [RegExp, DocGroup][] = [
+  [/^docs\/repository\.md$/, "project"],
   [/^docs\/research\/gaps\//, "gaps"],
   [/^docs\/research\/control\//, "control"],
-  [/^docs\/(install|install-[^/]+|nixos|helper|helper-[^/]+|digitizerd)\.md$/, "guide"],
+  [/^docs\/(install|install-[^/]+|nixos|helper|helper-[^/]+|digitizerd|digitizerd-internals)\.md$/, "guide"],
   [/^docs\/(hardware|hardware-[^/]+|test-[^/]+)\.md$/, "status"],
   [/^docs\/reference\//, "status"],
 ];
@@ -72,6 +73,7 @@ const GROUP_ORDER: DocGroup[] = ["project", "guide", "status", "gaps", "control"
 /** Preferred order inside the groups; files not listed follow, sorted by path. */
 const ORDER = [
   "README.md",
+  "docs/repository.md",
   ...ROOT_PAGES,
   "docs/install.md",
   "docs/install-prepare.md",
@@ -79,10 +81,12 @@ const ORDER = [
   "docs/install-arch.md",
   "docs/install-nixos.md",
   "docs/install-from-source.md",
+  "docs/install-reference.md",
   "docs/nixos.md",
   "docs/helper.md",
   "docs/helper-reference.md",
   "docs/digitizerd.md",
+  "docs/digitizerd-internals.md",
   "docs/hardware-status.md",
   "docs/test-plan.md",
   "docs/test-results.md",
@@ -115,6 +119,8 @@ const ORDER = [
 
 /** Shown indented under another doc although the directory layout does not say so. */
 const PARENTS: Record<string, string> = {
+  "docs/digitizerd-internals.md": "docs/digitizerd.md",
+  "docs/install-reference.md": "docs/install.md",
   "docs/helper-reference.md": "docs/helper.md",
   "docs/install-prepare.md": "docs/install.md",
   "docs/install-debian-ubuntu.md": "docs/install.md",

@@ -1,9 +1,13 @@
-<!-- source-blob: 22bd1d137d38 -->
+<!-- source-blob: e233096f8c86 -->
 # Arch Linux
 
-linux-surface 저장소의 linux-surface 커널, 그리고 이 프로젝트 자체의 서명된 pacman 저장소의 이 프로젝트 패키지.
-이것보다 먼저: [기기를 준비하고](install-prepare.ko.md) 평소대로 Arch를 설치한다. 개요, 점검, 보고:
-[install.md](install.ko.md).
+[기기를 준비하고](install-prepare.ko.md) Arch를 평소대로 설치한다.
+이어서 1–3절에 따라 linux-surface 커널을 설치하고 이 프로젝트의 서명된 pacman 저장소에서 패키지를 설치한다.
+
+- **처음 설치할 때** DKMS 모듈을 설치했다면 재부팅 전에 [4절](#4-커널-모듈sp9-dkms과-secure-boot)을 읽는다.
+  마지막으로 [설치를 확인한다](#9-확인).
+- **선택 사항**인 [카메라](#5-카메라실험적)는 실험 단계다.
+- **유지보수**가 필요하면 [업데이트](#6-업데이트)나 [모두 제거](#7-모두-제거)를 본다.
 
 **동작; 가능한 범위에서 지원.** 기기에서 한 번 점검했다[^arch-run] ([결과](test-results.ko.md#arch-linux-패키지-경로)).
 Arch는 롤링 릴리스이고 `sp9-dkms`는 정확한 linux-surface 커널 릴리스에 맞춰 빌드되므로, 커널 업데이트 뒤에는
@@ -95,7 +99,7 @@ sudo systemctl enable --now sp9-helperd sp9-digitizerd    # the packages do not 
 
 `sp9-dkms-bluetooth`는 `sp9-ctl pen couple`에 필요하다. `sp9-cmdline`은 권장하지만 아래의 unified kernel
 image 구성이 필요하고, 그것 없이는 아무것도 하지 않는다. `sp9-libcamera`는 5절이다. 각 패키지가 무엇인지:
-[install.md](install.ko.md#패키지).
+[패키지 목록](install-reference.ko.md#패키지).
 
 linux-surface의 iptsd를 터치·펜 데몬으로 유지하려면, `sp9`와 `sp9`가 의존하는 `sp9-digitizerd`를 빼고
 패키지를 하나씩 설치한다: `sudo pacman -S iptsd sp9-platform sp9-helper sp9-settings sp9-dkms
@@ -156,14 +160,14 @@ Type Cover 키보드가 동작하지 않는다(추정; 해 보지 않음). 이�
 
 ### 점검
 
-한 번 재부팅한다: 커널 명령줄, initramfs, PSR, 커널 모듈은 부팅 때 적용된다. 그다음:
+한 번 재부팅해 커널 명령줄, initramfs, PSR, 커널 모듈을 적용한 뒤 다음 명령으로 점검한다.
 
 ```sh
 sp9-ctl packages                                   # versions, the sp9-dkms modules of the running kernel, the update command
 sudo /usr/lib/sp9-helper/post-install-check.sh     # report in ~/sp9-check-<host>/
 ```
 
-점검이 보고하는 것과 먼저 예상할 것: [install.md](install.ko.md#설치-점검).
+[보고서를 읽고](install.ko.md#진단) [설치를 확인한다](#9-확인).
 
 ## 4. 커널 모듈(sp9-dkms)과 Secure Boot
 

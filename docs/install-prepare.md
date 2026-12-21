@@ -1,7 +1,10 @@
 # Preparing the device
 
-Windows, the disk and the UEFI settings: the same for every distribution, before its page
-([install.md](install.md)). General advice (partitioning, Secure Boot, dual boot) is in the linux-surface wiki,
+For every distribution, [prepare Windows](#1-prepare-windows) first, then [set up UEFI](#2-uefi-settings).
+Read [disk encryption](#3-disk-encryption) if you plan to encrypt Linux. When ready,
+[choose the installation guide](install.md#the-steps) for your distribution.
+
+General advice (partitioning, Secure Boot, dual boot) is in the linux-surface wiki,
 [Installation and Setup](https://github.com/linux-surface/linux-surface/wiki/Installation-and-Setup). Steps never run
 on the test device are marked **Untested** ([list](#untested-parts-of-this-page)).
 
@@ -22,22 +25,22 @@ on the test device are marked **Untested** ([list](#untested-parts-of-this-page)
 The steps below change the disk. Shrinking a partition can lose data if it is interrupted or goes wrong, and
 nothing in this guide can undo it.
 
-0. **Back up first.** Copy everything you want to keep off the device. Write down the BitLocker recovery key
+1. **Back up first.** Copy everything you want to keep off the device. Write down the BitLocker recovery key
    before you change anything.[^recovery-key] Until decryption has finished, a change of the UEFI settings can
    make Windows ask for this key.
-1. **Turn BitLocker / device encryption off** and wait until decryption has finished: in an administrator
+2. **Untested precaution**: make a Windows recovery drive (`RecoveryDrive.exe`) on a second USB stick, and
+   copy the contents of the EFI system partition somewhere (`mountvol S: /s`, then copy `S:\EFI`), so that
+   Windows can be repaired if the partition work or the boot loader installation goes wrong.
+3. **Turn BitLocker / device encryption off** and wait until decryption has finished: in an administrator
    terminal `manage-bde -status C:` must report `Fully Decrypted`.[^bitlocker]
-2. **Turn off hibernation and fast startup**: `powercfg /h off` (administrator). This makes Windows close the
+4. **Turn off hibernation and fast startup**: `powercfg /h off` (administrator). This makes Windows close the
    NTFS volume cleanly on shutdown, which a Linux tool needs before it will touch the volume. Without
    hibernation, shut Windows down instead of leaving it in standby for long periods.
-3. **Shrink C:** to make free space after it. Windows' own shrink (Disk Management, `Resize-Partition`) stops
+5. **Shrink C:** to make free space after it. Windows' own shrink (Disk Management, `Resize-Partition`) stops
    at the last unmovable file, which can leave C: far larger than its contents.[^shrink-limit] To go below that
    limit, use GParted (`ntfsresize`) from a live Linux session: it moves the MFT too.[^gparted] Before that, run
    `chkdsk C:` and **shut down** (not restart). Change nothing else: leave the EFI system partition, the MSR
    partition and the recovery partition where they are, and create nothing in the free space yet.
-4. **Untested precaution**: make a Windows recovery drive (`RecoveryDrive.exe`) on a second USB stick, and
-   copy the contents of the EFI system partition somewhere (`mountvol S: /s`, then copy `S:\EFI`), so that
-   Windows can be repaired if the partition work or the boot loader installation goes wrong.
 
 The amount of space is your choice. If the kernel is built on the device (NixOS, from source), leave room for a
 kernel build tree in addition to the system; the size it needs was not measured.
@@ -71,9 +74,6 @@ Windows registry value `RealTimeIsUniversal` or keeping the clock in local time 
 Enter the Surface UEFI: with the device off, hold **volume up**, press and release the power button, and
 release volume up when the UEFI screen appears.
 
-To boot from USB: with the device off, hold **volume down** and press the power button briefly. The device
-then starts from the USB stick.[^ventoy]
-
 | Setting | Value | Note |
 |---|---|---|
 | Security → Secure Boot → Change configuration | "None" | Needed for NixOS and the source route, whose boot loader and kernel are unsigned.[^secure-boot-state] The packaged routes can in principle keep it on[^secure-boot-packaged] |
@@ -84,6 +84,9 @@ then starts from the USB stick.[^ventoy]
 
 The names are those of UEFI 24.103.143 and can differ in other firmware versions. After changing Secure Boot,
 boot Windows once to see that it still starts.
+
+To boot from USB: with the device off, hold **volume down** and press the power button briefly. The device
+then starts from the USB stick.[^ventoy]
 
 [^ventoy]: The test device was started from a Ventoy USB stick this way.
 

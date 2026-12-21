@@ -60,9 +60,9 @@ const USAGE: &str = "usage: sp9-ctl [--json] [--session] COMMAND | --version
                                          enough (iptsd; small light handwriting loses strokes without)
   pen zero-force ENTER EXIT              contact begins at ENTER and ends below EXIT percent of the
                                          signal of writing with force (1 <= EXIT < ENTER <= 150;
-                                         default 20 10); also turns it on
+                                         default 85 75), also turns it on
   pen zero-force reference learn|N       the reference level: learnt by iptsd, or a fixed number
-  pen floor PERCENT                      pressure reported in contact without force, 0..50 (default 4)
+  pen floor PERCENT                      pressure reported in contact without force, 0..50 (default 3)
   pen auto-couple on|off                 couple a pen put into the cover slot (Bluetooth bond)
   pen couple [--force]                   look at the pen in the cover slot now: couple it when it has
                                          no bond; a bonded pen is left alone when connected, else
