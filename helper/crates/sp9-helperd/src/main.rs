@@ -38,8 +38,14 @@ pub const BUS: &str = "io.github.joonhoekim.OpenDeviceHelper1";
 pub const DEVICE: &str = "surface-pro-9";
 pub const VERSION: &str = env!("SP9_VERSION");
 
+struct Settings {
+    current: Config,
+    /// The defaults stand in for an unreadable file. Keep it before replacing it.
+    needs_backup: bool,
+}
+
 pub struct Shared {
-    cfg: Mutex<Config>,
+    cfg: Mutex<Settings>,
     cfg_path: PathBuf,
     pub b: Backends,
     pub root: Root,
@@ -55,8 +61,6 @@ pub struct Shared {
     /// the machine's Bluetooth and cover are in reach (system bus, real backends): the
     /// coupling thread runs
     pub hardware: bool,
-    /// the settings file is there but could not be read (the defaults are in force)
-    cfg_unreadable: AtomicBool,
     /// the daemon is stopping: the device threads leave their devices in a quiet state
     pub stop: AtomicBool,
     /// the pen thread has done so
@@ -65,27 +69,29 @@ pub struct Shared {
 
 impl Shared {
     pub fn cfg(&self) -> Config {
-        self.cfg.lock().unwrap().clone()
+        self.cfg.lock().unwrap().current.clone()
     }
 
-    /// Change the configuration and persist it.
+    /// Publish a change only after the settings file has been replaced.
     pub fn update(&self, change: impl FnOnce(&mut Config)) -> std::io::Result<()> {
         let mut g = self.cfg.lock().unwrap();
-        change(&mut g);
-        // the file could not be read and the defaults stood in for it: keep it before they replace it
-        if self.cfg_unreadable.swap(false, Ordering::SeqCst) {
-            match Config::keep_unreadable(&self.cfg_path) {
-                Ok(bad) => eprintln!("sp9-helperd: config: the unreadable settings file is kept as {}", bad.display()),
-                Err(e) => eprintln!("sp9-helperd: config: cannot keep the unreadable settings file: {e}"),
-            }
+        let mut next = g.current.clone();
+        change(&mut next);
+        if g.needs_backup {
+            let bad = Config::keep_unreadable(&self.cfg_path)
+                .map_err(|e| std::io::Error::new(e.kind(), format!("cannot keep the unreadable settings file: {e}")))?;
+            eprintln!("sp9-helperd: config: the unreadable settings file is kept as {}", bad.display());
         }
-        g.save(&self.cfg_path)
+        next.save(&self.cfg_path)?;
+        *g = Settings { current: next, needs_backup: false };
+        Ok(())
     }
 
     pub fn reload(&self) -> Vec<String> {
+        let mut g = self.cfg.lock().unwrap();
         let (c, w, readable) = Config::load_checked(&self.cfg_path);
-        self.cfg_unreadable.store(!readable, Ordering::SeqCst);
-        *self.cfg.lock().unwrap() = c;
+        *g = Settings { current: c, needs_backup: !readable };
+        drop(g);
         self.rt.lock().unwrap().reset();
         w
     }
@@ -178,7 +184,7 @@ impl Shared {
         .map(|(_, n)| n.to_string())
         .collect();
         Shared {
-            cfg: Mutex::new(cfg),
+            cfg: Mutex::new(Settings { current: cfg, needs_backup: !readable }),
             cfg_path,
             b,
             root,
@@ -192,7 +198,6 @@ impl Shared {
             last_report: Mutex::new(String::new()),
             couple: couple::Couple::default(),
             hardware: false,
-            cfg_unreadable: AtomicBool::new(!readable),
             stop: AtomicBool::new(false),
             pen_done: AtomicBool::new(false),
         }

@@ -177,7 +177,8 @@ impl Config {
     pub fn load_checked(path: &Path) -> (Config, Vec<String>, bool) {
         let text = match std::fs::read_to_string(path) {
             Ok(t) => t,
-            Err(_) => return (Config::default(), vec![], true),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return (Config::default(), vec![], true),
+            Err(e) => return (Config::default(), vec![format!("{}: {e}; using defaults", path.display())], false),
         };
         match toml::from_str::<Config>(&text) {
             Ok(mut c) => {
@@ -376,6 +377,8 @@ mod tests {
         let t = FakeTree::new("cfg6");
         let p = t.root.p("/etc/sp9/helper.toml");
         assert!(Config::load_checked(&p).2, "no file is not a broken file");
+        t.file("/etc/sp9/helper.toml", [0xff]);
+        assert!(!Config::load_checked(&p).2, "invalid UTF-8 still needs a backup");
         let text = "[display]\npsr_dc = \"psr2\"\n[pen]\nauto_couple = true\n";
         t.file("/etc/sp9/helper.toml", text);
         let (c, w, parsed) = Config::load_checked(&p);

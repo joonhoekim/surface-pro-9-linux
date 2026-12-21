@@ -152,6 +152,40 @@ fn performance() {
 }
 
 #[test]
+fn failed_save_keeps_the_live_settings_and_retries_the_backup() {
+    let r = rig();
+    let text = "[fan";
+    r.tree.file("/etc/sp9/helper.toml", text);
+    r.call(ROOT, "", "Reload", &()).unwrap();
+    let tmp = r.tree.root.p("/etc/sp9/helper.tmp");
+    let bad = r.tree.root.p("/etc/sp9/helper.toml.bad");
+    let try_enable = || {
+        let error = err_name(r.call(P_PERFORMANCE, "Performance", "SetFanControlAllowed", &(true,)));
+        assert!(error.ends_with("Failed"), "{error}");
+        assert!(!bool::try_from(r.get(P_PERFORMANCE, "Performance", "FanControlAllowed")).unwrap());
+        assert!(err_name(r.call(P_PERFORMANCE, "Performance", "RequestFanRpm", &(3500.0f64,))).ends_with("NotSupported"));
+        assert!(r.ssam.0.lock().unwrap().sent.is_empty());
+        assert_eq!(r.tree.read("/etc/sp9/helper.toml"), text);
+    };
+
+    // Fail the save after the backup, then fail the backup itself.
+    std::fs::create_dir(&tmp).unwrap();
+    try_enable();
+    std::fs::remove_dir(tmp).unwrap();
+    std::fs::remove_file(&bad).unwrap();
+    std::fs::create_dir(&bad).unwrap();
+    try_enable();
+    std::fs::remove_dir(bad).unwrap();
+
+    r.call(P_PERFORMANCE, "Performance", "SetFollowProfile", &(false,)).unwrap();
+    assert_eq!(r.tree.read("/etc/sp9/helper.toml.bad"), text);
+    let (saved, warnings) = Config::load(&r.tree.root.p("/etc/sp9/helper.toml"));
+    assert!(warnings.is_empty());
+    assert!(!saved.performance.follow_profile);
+    assert!(!saved.fan.allow_rpm_request);
+}
+
+#[test]
 fn fan_request_needs_opt_in() {
     let r = rig();
     let e = err_name(r.call(P_PERFORMANCE, "Performance", "RequestFanRpm", &(3500.0f64,)));
