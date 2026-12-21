@@ -44,7 +44,10 @@ for k in "$@"; do
 			mods=$(sed -n 's/^BUILT_MODULE_NAME\[[0-9]*\]="\(.*\)"/\1/p' "$d/dkms.conf")
 		fi
 		for m in $mods; do
-			f=$(modinfo -k "$k" -n "$m" 2>/dev/null || echo "not found")
+			if ! f=$(modinfo -k "$k" -n "$m" 2>/dev/null) || [ -z "$f" ]; then
+				echo "    $m: not found"
+				continue
+			fi
 			case $f in
 			*/updates/dkms/*) s=ok ;;
 			*) s="stock module" ;;

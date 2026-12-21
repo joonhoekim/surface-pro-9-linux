@@ -93,6 +93,25 @@ done
 [ "$(cat "$T/out/modules")" = support ]
 if grep -q fixture "$T/out/Kbuild"; then exit 1; fi
 echo 'ok mixed targets select only modules that still need patches in both DKMS and Kbuild'
+# Run the status command against the generated variants, without querying the host's modules.
+mkdir -p "$T/src" "$T/bin"
+ln -s "$T/out" "$T/src/sp9-1.0"
+sed 's|^src=/usr/src$|src=./src|' "$HERE/../sp9-dkms-status" >"$T/status"
+printf '%s\n' '#!/bin/sh' 'exit 0' >"$T/bin/dkms"
+cat >"$T/bin/modinfo" <<'STUB'
+#!/bin/sh
+case "$2/$4" in
+7.3.9-1-surface/fixture) echo "/lib/modules/$2/updates/dkms/$4.ko" ;;
+7.3.9-3-surface/support) echo "/lib/modules/$2/kernel/$4.ko" ;;
+*) exit 1 ;;
+esac
+STUB
+chmod +x "$T/bin/"*
+(cd "$T" && PATH="$T/bin:$PATH" sh ./status 7.3.9-1-surface 7.3.9-3-surface) >"$T/status.log"
+grep -Fxq '    fixture: ok: /lib/modules/7.3.9-1-surface/updates/dkms/fixture.ko' "$T/status.log"
+grep -Fxq '    support: not found' "$T/status.log"
+grep -Fxq '    support: stock module: /lib/modules/7.3.9-3-surface/kernel/support.ko' "$T/status.log"
+echo 'ok status distinguishes missing modules from stock and DKMS copies'
 (
 	kernelver=7.3.999-surface
 	# shellcheck disable=SC1091
