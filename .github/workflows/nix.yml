@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: MIT
 # Copyright (C) 2026 Joonhoe Kim
 # Nix: evaluate the flake (module with every option on, kernel derivation included) and build
-# the pen tools and the device helper. The kernel itself is not built here: it takes hours on a hosted runner and the
-# NixOS host builds the same derivation anyway.
+# the pen tools, device helper and digitizer daemon. The NixOS host builds the kernel because
+# that derivation takes hours on a hosted runner.
 name: Nix
 
 on:
   push:
-    paths:
+    paths: &nix-paths
       - 'flake.nix'
       - 'flake.lock'
       - 'nix/**'
@@ -15,8 +15,11 @@ on:
       - 'userspace/**'
       - 'helper/**'
       - 'tools/linux/post-install-check.sh'
+      - 'tools/linux/test-post-install-check.sh'
       - 'tools/sdc-blob.py'
       - '.github/workflows/nix.yml'
+  pull_request:
+    paths: *nix-paths
   workflow_dispatch:
 
 permissions:
@@ -28,11 +31,16 @@ concurrency:
 
 jobs:
   eval:
-    name: Flake check (eval), pen tools, helper
+    name: Flake check (eval), pen tools, helper, digitizer daemon
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+
+      - name: Test platform installation and diagnostics
+        run: |
+          userspace/platform/tests/test-install.sh
+          tools/linux/test-post-install-check.sh
 
       - uses: cachix/install-nix-action@v32
         with:
@@ -46,3 +54,6 @@ jobs:
 
       - name: Build the device helper
         run: nix build .#sp9-helper --print-build-logs
+
+      - name: Build the digitizer daemon
+        run: nix build .#sp9-digitizerd --print-build-logs
