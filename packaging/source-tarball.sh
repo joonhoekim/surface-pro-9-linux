@@ -4,7 +4,7 @@
 # source-tarball.sh -- the release source: the committed tree, a VERSION file and the helper's
 # Rust dependencies vendored, so that every package builds from it without the network.
 #
-#   packaging/source-tarball.sh OUTDIR [TREEISH]     default TREEISH: HEAD
+#   packaging/source-tarball.sh OUTDIR [REV]     a commit or tag, default HEAD
 #
 # Writes OUTDIR/sp9-linux-<version>.tar.xz (top directory sp9-linux-<version>/) and prints its
 # path. The Debian packages use it as their orig tarball, the PKGBUILD as its source, and the
@@ -14,20 +14,21 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 top=$(cd "$here/.." && pwd)
-out=${1:?usage: source-tarball.sh OUTDIR [TREEISH]}
-tree=${2:-HEAD}
+out=${1:?usage: source-tarball.sh OUTDIR [REV]}
+# Resolve once so the archive, timestamp and package metadata all use the same commit.
+commit=$(git -C "$top" rev-parse --verify --end-of-options "${2:-HEAD}^{commit}")
 
-ver=$("$here/version.sh")
+ver=$("$here/version.sh" --ref "$commit")
 name=sp9-linux-$ver
-epoch=$(git -C "$top" log -1 --format=%ct "$tree")
+epoch=$(git -C "$top" log -1 --format=%ct "$commit")
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-git -C "$top" archive --format=tar --prefix="$name/" "$tree" | tar -xf - -C "$work"
+git -C "$top" archive --format=tar --prefix="$name/" "$commit" | tar -xf - -C "$work"
 echo "$ver" > "$work/$name/VERSION"
-"$here/version.sh" --describe > "$work/$name/DESCRIBE"
+"$here/version.sh" --ref "$commit" --describe > "$work/$name/DESCRIBE"
 
 # cargo writes the source replacement to stdout; it goes where cargo looks for it.
 mkdir -p "$work/$name/helper/.cargo"
