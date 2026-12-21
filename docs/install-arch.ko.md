@@ -1,13 +1,13 @@
-<!-- source-blob: e233096f8c86 -->
+<!-- source-blob: f2900d877a7b -->
 # Arch Linux
 
 [기기를 준비하고](install-prepare.ko.md) Arch를 평소대로 설치한다.
 이어서 1–3절에 따라 linux-surface 커널을 설치하고 이 프로젝트의 서명된 pacman 저장소에서 패키지를 설치한다.
 
 - **처음 설치할 때** DKMS 모듈을 설치했다면 재부팅 전에 [4절](#4-커널-모듈sp9-dkms과-secure-boot)을 읽는다.
-  마지막으로 [설치를 확인한다](#9-확인).
+  재부팅 후 [점검](#점검)을 실행하고 [설치를 확인한다](#6-확인).
 - **선택 사항**인 [카메라](#5-카메라실험적)는 실험 단계다.
-- **유지보수**가 필요하면 [업데이트](#6-업데이트)나 [모두 제거](#7-모두-제거)를 본다.
+- **유지보수**가 필요하면 [업데이트](#업데이트)나 [모두 제거](#모두-제거)를 본다.
 
 **동작; 가능한 범위에서 지원.** 기기에서 한 번 점검했다[^arch-run] ([결과](test-results.ko.md#arch-linux-패키지-경로)).
 Arch는 롤링 릴리스이고 `sp9-dkms`는 정확한 linux-surface 커널 릴리스에 맞춰 빌드되므로, 커널 업데이트 뒤에는
@@ -158,16 +158,7 @@ Type Cover 키보드가 동작하지 않는다(추정; 해 보지 않음). 이�
 
 [^image-read]: 기기에서 이미지를 읽었다.
 
-### 점검
-
-한 번 재부팅해 커널 명령줄, initramfs, PSR, 커널 모듈을 적용한 뒤 다음 명령으로 점검한다.
-
-```sh
-sp9-ctl packages                                   # versions, the sp9-dkms modules of the running kernel, the update command
-sudo /usr/lib/sp9-helper/post-install-check.sh     # report in ~/sp9-check-<host>/
-```
-
-[보고서를 읽고](install.ko.md#진단) [설치를 확인한다](#9-확인).
+DKMS 모듈을 설치했다면 재부팅 전에 [4절](#4-커널-모듈sp9-dkms과-secure-boot)을 읽는다.
 
 ## 4. 커널 모듈(sp9-dkms)과 Secure Boot
 
@@ -202,6 +193,18 @@ sudo /usr/lib/sp9-helper/post-install-check.sh     # report in ~/sp9-check-<host
 `sp9-ctl packages`와 `sp9-dkms-status`는 모듈마다 DKMS 빌드, 커널 자체의 사본, 또는 아무것도 아닌 것 중
 무엇이 올라왔는지 보여 주고, 실패한 빌드를 로그와 함께 알려 준다.
 
+### 점검
+
+한 번 재부팅해 커널 명령줄, initramfs, PSR, 커널 모듈을 적용한 뒤 다음 명령으로 점검한다.
+
+```sh
+sp9-ctl packages                                   # versions, the sp9-dkms modules of the running kernel, the update command
+sudo /usr/lib/sp9-helper/post-install-check.sh     # report in ~/sp9-check-<host>/
+```
+
+[보고서를 읽는다](install.ko.md#진단). 실험 단계인 카메라 패키지도 설치하려면 [5절](#5-카메라실험적)을 따른다.
+그렇지 않으면 바로 [설치를 확인한다](#6-확인).
+
 ## 5. 카메라(실험적)
 
 `sp9-libcamera`는 [userspace/libcamera](../userspace/libcamera/README.ko.md)의 패치를 얹은 libcamera 0.8.0을
@@ -222,7 +225,39 @@ systemctl --user restart wireplumber
 [^libcamera-risk]: 빌드 대상이 된 PipeWire 버전에 묶여 있으므로, 다음 시리즈로의 PipeWire 업데이트는
     다시 빌드한 패키지를 기다린다.
 
-## 6. 업데이트
+<a id="9-확인"></a>
+
+## 6. 확인
+
+```sh
+uname -r                                           # contains "surface"
+cat /proc/cmdline                                  # contains pci=hpiosize=0 when sp9-cmdline took effect
+sp9-ctl packages
+systemctl status sp9-helperd sp9-digitizerd sp9-psr1
+sudo cat /sys/kernel/debug/dri/0000:00:02.0/i915_edp_psr_status    # PSR mode: PSR1 enabled
+```
+
+더 많은 점검과 설치 후 점검: [install.md](install.ko.md#설치-점검). 하드웨어에서 기대할 것은
+[hardware-status.md](hardware-status.ko.md)에 있다. 시험 보고를 환영한다([install.md](install.ko.md#본-것-보고하기)).
+
+<a id="8-패키지가-다루지-않는-것"></a>
+
+## 7. 패키지가 다루지 않는 것
+
+- 펌웨어와 마이크로코드: `linux-firmware-intel`, `wireless-regdb`, `intel-ucode`(1절).
+- `userspace/platform`의 선택 파일(코덱 핀 패치, 레거시 오디오, 최대 절전 뒤 재부팅):
+  `/usr/share/sp9-platform/optional/` 아래에 설치되고 필요할 때 직접 복사한다. 현재 펌웨어에서는 어느 것도 필요 없다.
+- debugfs가 잠긴 곳의 `i915.enable_psr=1`(3절), 그리고 UKI 부트 로더가 아닌 부트 로더에서의 커널 명령줄
+  (3절).
+- 설치 후 점검이 호출하는 도구([install-from-source.md](install-from-source.ko.md#3-nixos-모듈이-하는-설정-중-직접-재현해야-하는-것)의
+  `diagnostics.enable` 행; `sp9-helper`의 선택적 의존성이 Arch 패키지 이름을 알려 준다): 원하는 것을 설치한다.
+- [userspace/pen](../userspace/pen/README.ko.md)의 펜 프로토타입: 그것들이 하던 일을 도우미가 한다.
+
+## 유지보수
+
+<a id="6-업데이트"></a>
+
+### 업데이트
 
 업데이트는 배포판의 업데이트와 함께 패키지 관리자로 들어온다:
 
@@ -243,7 +278,9 @@ sudo pacman -Syu
 [^update-check]: 권한 없는 동적 사용자로 sync 데이터베이스의 개인 사본에 대해 `checkupdates`(패키지
     `pacman-contrib`와 `fakeroot`)를 실행한다.
 
-## 7. 모두 제거
+<a id="7-모두-제거"></a>
+
+### 모두 제거
 
 `pacman -R`은 `/etc`에서 바뀐 파일의 `.pacsave` 사본을 남기고 유닛을 비활성화하지 않는다:
 
@@ -259,27 +296,3 @@ sudo mkinitcpio -P                                 # if sp9-cmdline was installe
 `sp9-dkms`(와 `sp9-dkms-bluetooth`)를 제거하면 모든 커널에서 그 모듈이 제거된다. 다른 부트 로더에 직접 더한
 매개변수는 남는다. linux-surface의 커널과 저장소는 linux-surface 위키에 적힌 대로 제거한다. 그 커널을
 제거하기 전에 다른 커널을 설치해 두고 그것으로 부팅한다.
-
-## 8. 패키지가 다루지 않는 것
-
-- 펌웨어와 마이크로코드: `linux-firmware-intel`, `wireless-regdb`, `intel-ucode`(1절).
-- `userspace/platform`의 선택 파일(코덱 핀 패치, 레거시 오디오, 최대 절전 뒤 재부팅):
-  `/usr/share/sp9-platform/optional/` 아래에 설치되고 필요할 때 직접 복사한다. 현재 펌웨어에서는 어느 것도 필요 없다.
-- debugfs가 잠긴 곳의 `i915.enable_psr=1`(3절), 그리고 UKI 부트 로더가 아닌 부트 로더에서의 커널 명령줄
-  (3절).
-- 설치 후 점검이 호출하는 도구([install-from-source.md](install-from-source.ko.md#3-nixos-모듈이-하는-설정-중-직접-재현해야-하는-것)의
-  `diagnostics.enable` 행; `sp9-helper`의 선택적 의존성이 Arch 패키지 이름을 알려 준다): 원하는 것을 설치한다.
-- [userspace/pen](../userspace/pen/README.ko.md)의 펜 프로토타입: 그것들이 하던 일을 도우미가 한다.
-
-## 9. 확인
-
-```sh
-uname -r                                           # contains "surface"
-cat /proc/cmdline                                  # contains pci=hpiosize=0 when sp9-cmdline took effect
-sp9-ctl packages
-systemctl status sp9-helperd sp9-digitizerd sp9-psr1
-sudo cat /sys/kernel/debug/dri/0000:00:02.0/i915_edp_psr_status    # PSR mode: PSR1 enabled
-```
-
-더 많은 점검과 설치 후 점검: [install.md](install.ko.md#설치-점검). 하드웨어에서 기대할 것은
-[hardware-status.md](hardware-status.ko.md)에 있다. 시험 보고를 환영한다([install.md](install.ko.md#본-것-보고하기)).

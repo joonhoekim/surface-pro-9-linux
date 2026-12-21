@@ -1,9 +1,9 @@
-<!-- source-blob: c14cc08024de -->
+<!-- source-blob: ab6bb5503f9d -->
 # 기기 준비
 
 어느 배포판이든 [윈도우를 준비한 뒤](#1-윈도우-준비) [UEFI를 설정한다](#2-uefi-설정).
 리눅스 파티션을 암호화할 계획이면 [디스크 암호화](#3-디스크-암호화)도 읽는다.
-준비를 마치면 [배포판별 설치 안내](install.ko.md#단계)로 넘어간다.
+준비를 마치면 [배포판별 설치 안내](install.ko.md#지원)로 넘어간다.
 
 일반적인 조언(파티션 나누기, Secure Boot, 듀얼 부트)은 linux-surface 위키의
 [Installation and Setup](https://github.com/linux-surface/linux-surface/wiki/Installation-and-Setup)에 있다. 시험 기기에서
@@ -121,3 +121,5 @@ USB 메모리에서 시작한다.[^ventoy]
 3. UEFI의 부팅 구성 잠금 상태.
 4. 설치 프로그램과 부팅 메뉴에서의 Type Cover 키보드.
 5. 디스크 암호화와 그에 필요한 initramfs 모듈 목록.
+
+준비가 끝나면 [배포판별 설치 안내](install.ko.md#지원)를 따른다.

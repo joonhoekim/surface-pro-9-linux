@@ -56,8 +56,9 @@ The tag also publishes the packages ([packaging/README.md](../packaging/README.m
    the files are added to it.
 4. Its success starts the Website workflow, which deploys the site with the repositories under `/packages/`.
 
-After it: `apt update` and `pacman -Sy` against the site see the new version (section 9 of
-[install-debian-ubuntu.md](install-debian-ubuntu.md) or [install-arch.md](install-arch.md) on a test machine, or `apt-cache policy sp9-helper` in a container).
+After deployment, check that `apt update` and `pacman -Sy` see the new version. On a test machine, follow
+the verification steps for [Debian and Ubuntu](install-debian-ubuntu.md#6-verify) or [Arch](install-arch.md#6-verify).
+In a Debian or Ubuntu container, use `apt-cache policy sp9-helper`.
 
 A failed run is fixed on `main` and the release is tagged again with the next patch version; a published tag is not
 moved. A run can be repeated (Actions, "Re-run jobs") when it failed for reasons outside the tree.

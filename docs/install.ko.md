@@ -1,38 +1,34 @@
-<!-- source-blob: f53a92420d41 -->
+<!-- source-blob: 6684d1f9292c -->
 # 설치
 
-Surface Pro 9에 처음 설치한다면 윈도우에서 디스크부터 준비한다. 이미 리눅스를 설치했다면 아래에서 배포판을 고른다.
-시험한 릴리스와 카메라 지원 여부는 [지원 표](#지원)에서 확인한다.
+이미 리눅스를 쓴다면 [배포판을 고른다](#지원). 기기용 패키지까지 설치했다면
+[설치 점검](#설치-점검)이나 [증상별 문제 해결](troubleshooting.ko.md)을 참고한다.
 
 ## 단계
 
 1. [기기를 준비한다](install-prepare.ko.md). 파티션이나 UEFI 설정을 바꾸기 전에 파일을 백업하고
    BitLocker 복구 키를 따로 적어 둔다.
-2. **리눅스를 설치한다.** 배포판의 설치 프로그램으로 빈 공간에 설치하고 EFI 시스템 파티션은 그대로 둔다.
+2. 배포판의 설치 프로그램으로 빈 공간에 리눅스를 설치한다. EFI 시스템 파티션은 그대로 둔다.
    NixOS 안내에는 이 단계도 포함되어 있다.
-3. **아래에서 안내 하나를 골라** 커널과 기기에 필요한 구성 요소를 설치한다.
-
-| 설치 안내 | 설치할 항목 |
-|---|---|
-| [NixOS](install-nixos.ko.md) | 이 저장소의 flake로 제공하는 커널과 모듈 |
-| [Debian과 Ubuntu](install-debian-ubuntu.ko.md) | linux-surface 커널과 이 프로젝트의 apt 패키지 |
-| [Arch Linux](install-arch.ko.md) | linux-surface 커널과 이 프로젝트의 pacman 패키지 |
-| [소스에서 설치](install-from-source.ko.md)(그 밖의 배포판) | 이 저장소의 커널을 로컬에서 빌드하고 설치 스크립트를 실행한다 |
-
-구성 요소를 설치하고 **한 번 재부팅한 뒤** [설치를 점검한다](#설치-점검). 커널 명령줄, initramfs, PSR, 커널 모듈은 부팅 때 적용된다.
+3. 아래 표에서 **안내 하나를 골라** 커널과 기기에 필요한 구성 요소를 설치한다.
+4. 안내에 따라 재부팅한 뒤 [설치를 점검한다](#설치-점검). 커널 명령줄, initramfs, PSR, 커널 모듈은 부팅 때 적용된다.
 
 ## 지원
 
-| 릴리스 | 지원 | 기기에서 | 카메라(`sp9-libcamera`) |
-|---|---|---|---|
-| NixOS | 지원 | 내장 디스크에서 듀얼 부트로 상세히 시험[^nixos] | 예(모듈) |
-| Ubuntu 26.04 | 지원 | 한 번[^once] | 예 |
-| Debian 13 | 지원 | 한 번[^once] | 예, trixie-backports(PipeWire 1.6)와 함께 |
-| Arch Linux | 동작, 가능한 범위에서 지원[^arch] | 한 번[^once] | 예 |
-| Ubuntu 24.04 | 카메라 없이 동작, 지원 대상 아님 | 한 번[^once] | 두 카메라 모두 동작하지 않음[^ubuntu-2404] |
-| Ubuntu 26.10, Debian testing | 가능한 범위에서 지원 | 컨테이너에서만 | 예 |
-| 그 밖의 배포판([소스에서](install-from-source.ko.md)) | 가능한 범위에서 지원 | 한 번도 없음 | 직접 |
+배포판 이름을 누르면 설치 안내가 열린다. Debian, Ubuntu, Arch에서는 linux-surface 커널과 이 프로젝트의 패키지를 쓴다.
+NixOS와 소스 설치에서는 이 저장소의 커널을 쓴다. [구성 요소 비교](install-reference.ko.md#설치를-이루는-것)에서 차이를 확인할 수 있다.
 
+| 설치 안내 | 지원 범위 | 기기 시험 | 카메라 |
+|---|---|---|---|
+| [NixOS](install-nixos.ko.md) | 지원 | 내장 디스크에서 듀얼 부트로 상세히 시험[^nixos] | 모듈로 지원 |
+| [Ubuntu 26.04](install-debian-ubuntu.ko.md) | 지원 | 한 번[^once] | 지원 |
+| [Debian 13](install-debian-ubuntu.ko.md) | 지원 | 한 번[^once] | trixie-backports(PipeWire 1.6) 필요 |
+| [Arch Linux](install-arch.ko.md) | 가능한 범위에서 지원[^arch] | 한 번[^once] | 지원 |
+| [Ubuntu 24.04](install-debian-ubuntu.ko.md) | 지원 대상 아님 | 한 번[^once] | 미지원[^ubuntu-2404] |
+| [Ubuntu 26.10, Debian testing](install-debian-ubuntu.ko.md) | 가능한 범위에서 지원 | 컨테이너에서만 | 지원 |
+| [그 밖의 배포판(소스에서 설치)](install-from-source.ko.md) | 가능한 범위에서 지원 | 없음 | 직접 빌드 |
+
+Debian, Ubuntu, Arch에서 카메라를 지원하는 버전은 실험 단계인 `sp9-libcamera` 패키지를 따로 설치해야 한다.
 릴리스마다 해당 릴리스용 패키지를 모두 빌드한다. 어느 배포판이든 [시험 결과를 받는다](#본-것-보고하기).
 
 [^nixos]: 이 프로젝트를 개발하는 기기가 NixOS를 쓴다. [hardware-status.md](hardware-status.ko.md)의 측정은
@@ -100,12 +96,16 @@ DKMS가 빌드를 건너뛰고 기본 모듈이 로드된다. [커널 고정 방
 
 ## 진단
 
-PSR과 가속도계 규칙을 확인한다. 패치한 libcamera 0.8.0을 설치했다면 `cam -l`에 두 카메라가 모두 나와야 한다.
+PSR과 가속도계 규칙을 확인한다.
 
 ```sh
 sudo cat /sys/kernel/debug/dri/0000:00:02.0/i915_edp_psr_status    # "PSR mode: PSR1 enabled"
 cat /sys/bus/iio/devices/iio:device*/in_accel_hysteresis 2>/dev/null   # 0: the sensor rule applied
 ```
+
+**카메라.** `sp9-libcamera` 패키지를 설치했다면 `/usr/lib/sp9-libcamera/bin/cam -l`로 패키지에 포함된 라이브러리를
+확인한다. NixOS나 소스 설치에서 패치한 libcamera를 쓴다면 `cam -l`을 실행한다.
+전면이나 후면 카메라가 목록에 없으면 [카메라 설정을 확인한다](troubleshooting.ko.md#앱이-전면-또는-후면-카메라를-찾지-못한다).
 
 **설치 후 점검**은 시스템 설정을 바꾸지 않는다. 아래에서 설치 방법에 맞는 명령 하나를 실행한다.[^check-path]
 어느 배포판에서든 자동으로 점검할 수 있는 항목을 모두 수집한다. `~/sp9-check-<host>/`에서

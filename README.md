@@ -4,7 +4,7 @@ Run Linux on the **Intel Surface Pro 9** (SKU `Surface_Pro_9_2038`, or SP9). Thi
 packages and a NixOS module to [linux-surface](https://github.com/linux-surface/linux-surface).
 The Surface Pro 9 5G (ARM) is outside its scope.
 
-[Korean](README.ko.md) · [Installation guide](docs/install.md) · [Hardware status](#hardware-status) · [Website](https://joonhoekim.github.io/surface-pro-9-linux/)
+[Korean](README.ko.md) · [Installation guide](docs/install.md) · [Hardware status](#hardware-status) · [Troubleshooting](docs/troubleshooting.md) · [Website](https://joonhoekim.github.io/surface-pro-9-linux/)
 
 On battery, **standby used 2–4 times as much power as on Windows**.
 The back also got hotter under sustained load. Camera support depends on the distribution and kernel.

@@ -24,7 +24,11 @@ there. The Korean landing page reads the hardware names and verdict words from t
 test area names from `docs/test-plan.ko.md`, row by row; the numbers always come from the English files.
 
 Which files exist is asked of git (tracked files and new files that are not ignored). [`lib/docs.ts`](lib/docs.ts) holds
-the navigation groups and order and the hidden files. Relative links between rendered files become site routes
+the navigation groups, page order and hidden files. The sidebar expands the introductory, installation and
+device guides plus the current page's group. Add distribution guides to `DISTRIBUTION_GUIDES` there so each one
+returns to the shared installation checklist instead of sending readers to a different distribution.
+
+Relative links between rendered files become site routes
 (anchors kept, GitHub-style heading ids): a link to `X.md` goes to the English route, a link to `X.ko.md` to the route
 under `/ko/`; links to any other repository file go to its GitHub page. Images that
 Markdown references by relative path are copied to `public/_repo/` by `scripts/copy-doc-assets.mjs` before each build.

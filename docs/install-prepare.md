@@ -2,7 +2,7 @@
 
 For every distribution, [prepare Windows](#1-prepare-windows) first, then [set up UEFI](#2-uefi-settings).
 Read [disk encryption](#3-disk-encryption) if you plan to encrypt Linux. When ready,
-[choose the installation guide](install.md#the-steps) for your distribution.
+[choose the installation guide](install.md#support) for your distribution.
 
 General advice (partitioning, Secure Boot, dual boot) is in the linux-surface wiki,
 [Installation and Setup](https://github.com/linux-surface/linux-surface/wiki/Installation-and-Setup). Steps never run
@@ -120,3 +120,5 @@ connected. Each distribution page says where its initramfs generator takes the l
 3. The state of the boot configuration lock in UEFI.
 4. The Type Cover keyboard in the installer and in the boot menu.
 5. Disk encryption and the initramfs module list for it.
+
+Ready to install? [Choose your distribution](install.md#support).

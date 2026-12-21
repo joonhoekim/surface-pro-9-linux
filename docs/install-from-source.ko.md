@@ -1,4 +1,4 @@
-<!-- source-blob: a460ae2ac1c7 -->
+<!-- source-blob: c858853d0720 -->
 # 소스에서
 
 이 프로젝트에서 배포판용 패키지를 제공하지 않거나 이 저장소의 전체 커널을 쓰려면 소스에서 설치한다.
@@ -93,7 +93,7 @@ sudo ./install.sh --without cmdline       # default components, without the kern
 | NixOS 모듈 | 직접 |
 |---|---|
 | 커널(`kernel.enable`) | 1절 |
-| 펌웨어(`hardware.enableRedistributableFirmware`) | Wi-Fi와 Bluetooth(AX211), i915, IPU6용 배포판 펌웨어 패키지: `linux-firmware`; Debian: `non-free-firmware`의 `firmware-iwlwifi`와 `firmware-intel-graphics`([install-debian-ubuntu.md](install-debian-ubuntu.ko.md#8-패키지가-다루지-않는-것)); Arch: `linux-firmware-intel`과 `wireless-regdb`([install-arch.md](install-arch.ko.md#1-linux-surface-저장소와-커널)) |
+| 펌웨어(`hardware.enableRedistributableFirmware`) | Wi-Fi와 Bluetooth(AX211), i915, IPU6용 배포판 펌웨어 패키지: `linux-firmware`; Debian: `non-free-firmware`의 `firmware-iwlwifi`와 `firmware-intel-graphics`([install-debian-ubuntu.md](install-debian-ubuntu.ko.md#7-패키지가-다루지-않는-것)); Arch: `linux-firmware-intel`과 `wireless-regdb`([install-arch.md](install-arch.ko.md#1-linux-surface-저장소와-커널)) |
 | initrd의 `pinctrl_tigerlake` | `install.sh` 구성 요소 `initramfs` |
 | `kernelParams.enable`, `kernelParams.hpiosize` | `install.sh` 구성 요소 `cmdline`; 이 커널에서는 하지 않음 |
 | `display.psr1` | `install.sh` 구성 요소 `psr`; 이 커널에서는 필요 없음 |

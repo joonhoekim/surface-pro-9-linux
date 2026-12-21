@@ -25,7 +25,7 @@ export const LANG_NAME_IN: Record<Lang, Record<Lang, string>> = {
 /** Column names of the README's hardware table in README.ko.md (lib/facts.ts reads it for the Korean landing page). */
 export const KO_HARDWARE_COLUMNS = ["하드웨어", "판정"];
 
-export type GroupId = "project" | "guide" | "status" | "gaps" | "control" | "more" | "source";
+export type GroupId = "start" | "install" | "guide" | "status" | "project" | "source" | "gaps" | "control" | "more";
 
 export interface Strings {
   tagline: string;
@@ -49,6 +49,8 @@ export interface Strings {
   show: (panel: string) => string;
   hide: (panel: string) => string;
   pager: string;
+  chooseDistribution: string;
+  checkInstallation: string;
   previous: string;
   next: string;
   viewSource: string;
@@ -102,6 +104,8 @@ export const STRINGS: Record<Lang, Strings> = {
     show: (panel) => `Show ${panel.toLowerCase()}`,
     hide: (panel) => `Hide ${panel.toLowerCase()}`,
     pager: "Previous and next page",
+    chooseDistribution: "Choose a distribution",
+    checkInstallation: "Check the installation",
     previous: "Previous",
     next: "Next",
     viewSource: "View this page's Markdown on GitHub",
@@ -116,13 +120,15 @@ export const STRINGS: Record<Lang, Strings> = {
     themeTitle: (current) => `Theme: ${current}`,
     themeLabel: (current, next) => `Color theme: ${current}. Switch to ${next}.`,
     groups: {
-      project: "Project",
-      guide: "Install and use",
-      status: "Status and tests",
-      gaps: "Research: Linux against Windows",
-      control: "Research: how Windows controls it",
+      start: "Start here",
+      install: "Install Linux",
+      guide: "Using the device",
+      status: "Tests and hardware data",
+      project: "Project and contributions",
+      gaps: "Linux vs Windows",
+      control: "Windows device controls",
       more: "More documentation",
-      source: "In the source tree",
+      source: "Source code",
     },
     footer: {
       licence:
@@ -140,6 +146,12 @@ export const STRINGS: Record<Lang, Strings> = {
       namePolicy: "name policy",
     },
     navTitles: {
+      "docs/install.md": "Installation guide",
+      "docs/install-from-source.md": "Build from source",
+      "docs/helper.md": "Device settings",
+      "docs/helper-reference.md": "Commands and D-Bus API",
+      "docs/digitizerd.md": "Touch and pen",
+      "docs/digitizerd-internals.md": "Implementation and tests",
       "docs/research/gaps/pen-vendor-exchange.md": "Slim Pen 2: haptics, coupling, reconnection",
       "docs/nixos.md": "NixOS module",
     },
@@ -175,6 +187,8 @@ export const STRINGS: Record<Lang, Strings> = {
     show: (panel) => `${panel} 보이기`,
     hide: (panel) => `${panel} 숨기기`,
     pager: "이전 페이지와 다음 페이지",
+    chooseDistribution: "배포판 선택",
+    checkInstallation: "설치 점검",
     previous: "이전",
     next: "다음",
     viewSource: "이 페이지의 Markdown을 GitHub에서 보기",
@@ -189,13 +203,15 @@ export const STRINGS: Record<Lang, Strings> = {
     themeTitle: (current) => `테마: ${current}`,
     themeLabel: (current, next) => `색 테마: ${current}. 누르면 ${next}.`,
     groups: {
-      project: "프로젝트",
-      guide: "설치와 사용",
-      status: "상태와 시험",
-      gaps: "조사: 윈도우와 비교한 리눅스",
-      control: "조사: 윈도우가 제어하는 방법",
+      start: "시작하기",
+      install: "리눅스 설치",
+      guide: "기기 사용과 설정",
+      status: "시험과 하드웨어 자료",
+      project: "프로젝트와 기여",
+      gaps: "리눅스와 윈도우 비교",
+      control: "윈도우의 기기 제어 방식",
       more: "그 밖의 문서",
-      source: "소스 트리 안",
+      source: "소스 코드",
     },
     footer: {
       licence:
@@ -212,6 +228,12 @@ export const STRINGS: Record<Lang, Strings> = {
       namePolicy: "이름 사용 방침",
     },
     navTitles: {
+      "docs/install.md": "설치 안내",
+      "docs/install-from-source.md": "소스에서 빌드",
+      "docs/helper.md": "기기 설정",
+      "docs/helper-reference.md": "명령어와 D-Bus API",
+      "docs/digitizerd.md": "터치와 펜",
+      "docs/digitizerd-internals.md": "구현과 시험 기록",
       "docs/research/gaps/pen-vendor-exchange.md": "Slim Pen 2: 햅틱, 결합, 재연결",
       "docs/nixos.md": "NixOS 모듈",
     },

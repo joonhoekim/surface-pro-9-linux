@@ -1,4 +1,4 @@
-<!-- source-blob: ef1be6b33bb8 -->
+<!-- source-blob: ce9ed8779b44 -->
 # 릴리스
 
 저장소에는 버전이 하나 있고(`X.Y.Z`, [Semantic Versioning](https://semver.org/spec/v2.0.0.html)), 릴리스는 `main` 위의 태그 `vX.Y.Z`다. 1.0.0 전에는 마이너 버전이 동작이나 옵션을 바꿀 수 있다.
@@ -51,7 +51,9 @@
    채워진 PKGBUILD, `SHA256SUMS`와 그 서명, `pages-packages.tar.gz`를 붙인다. 릴리스가 이미 있으면 파일을 거기에 추가한다.
 4. 성공하면 Website 워크플로가 시작되어 `/packages/` 아래에 저장소를 둔 사이트를 배포한다.
 
-그 뒤: 사이트를 대상으로 한 `apt update`와 `pacman -Sy`가 새 버전을 본다(시험 기기에서 [install-debian-ubuntu.md](install-debian-ubuntu.ko.md)나 [install-arch.md](install-arch.ko.md)의 9절, 또는 컨테이너에서 `apt-cache policy sp9-helper`).
+배포가 끝나면 `apt update`와 `pacman -Sy`로 새 버전이 보이는지 확인한다. 시험 기기에서는
+[Debian과 Ubuntu](install-debian-ubuntu.ko.md#6-확인) 또는 [Arch](install-arch.ko.md#6-확인)의 확인 절차를 따른다.
+Debian이나 Ubuntu 컨테이너에서는 `apt-cache policy sp9-helper`를 쓴다.
 
 실패한 실행은 `main`에서 고치고 다음 패치 버전으로 다시 태그를 단다. 게시된 태그는 옮기지 않는다. 트리 밖의 이유로 실패한 실행은 다시 돌릴 수 있다(Actions, "Re-run jobs").
 

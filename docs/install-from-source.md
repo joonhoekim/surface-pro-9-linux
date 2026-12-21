@@ -93,7 +93,7 @@ sudo ./install.sh --without cmdline       # default components, without the kern
 | NixOS module | By hand |
 |---|---|
 | Kernel (`kernel.enable`) | Section 1 |
-| Firmware (`hardware.enableRedistributableFirmware`) | The distribution's firmware packages for Wi-Fi and Bluetooth (AX211), i915 and IPU6: `linux-firmware`; Debian: `firmware-iwlwifi` and `firmware-intel-graphics` from `non-free-firmware` ([install-debian-ubuntu.md](install-debian-ubuntu.md#8-what-the-packages-do-not-cover)); Arch: `linux-firmware-intel` and `wireless-regdb` ([install-arch.md](install-arch.md#1-linux-surfaces-repository-and-kernel)) |
+| Firmware (`hardware.enableRedistributableFirmware`) | The distribution's firmware packages for Wi-Fi and Bluetooth (AX211), i915 and IPU6: `linux-firmware`; Debian: `firmware-iwlwifi` and `firmware-intel-graphics` from `non-free-firmware` ([install-debian-ubuntu.md](install-debian-ubuntu.md#7-what-the-packages-do-not-cover)); Arch: `linux-firmware-intel` and `wireless-regdb` ([install-arch.md](install-arch.md#1-linux-surfaces-repository-and-kernel)) |
 | `pinctrl_tigerlake` in the initrd | `install.sh` component `initramfs` |
 | `kernelParams.enable`, `kernelParams.hpiosize` | `install.sh` component `cmdline`; not with this kernel |
 | `display.psr1` | `install.sh` component `psr`; not needed with this kernel |

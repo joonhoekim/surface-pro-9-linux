@@ -4,9 +4,9 @@
 In sections 1–3, install linux-surface's kernel and the packages from this project's signed apt repository.
 
 - **First installation.** Read [section 4](#4-kernel-modules-sp9-dkms-and-secure-boot) before rebooting
-  with DKMS modules. Finish with [verification](#9-verify).
+  with DKMS modules. After rebooting, run the [checks](#check) and [verify the installation](#6-verify).
 - **Optional.** [Cameras](#5-cameras-experimental) are experimental.
-- **Maintenance.** [Update](#6-updates) or [remove the packages](#7-remove-everything).
+- **Maintenance.** [Update](#updates) or [remove the packages](#remove-everything).
 
 | Release | Support | Tested |
 |---|---|---|
@@ -51,10 +51,10 @@ sudo update-grub
   pull it in).[^debian-dkms] With `--no-install-recommends` there is no compiler, and the `sp9-dkms` build fails
   (`gcc: not found`, dkms exit status 10). To recover: `sudo apt install gcc fakeroot && sudo dpkg --configure -a`.
 - **Debian** has no `linux-firmware` package: the firmware for Wi-Fi, Bluetooth, i915 and the cameras comes from the
-  `non-free-firmware` component (section 8).
+  `non-free-firmware` component ([section 7](#7-what-the-packages-do-not-cover)).
 - `linux-image-surface` recommends `iptsd`, so with recommends on apt installs it here. `sp9` depends on
   `sp9-digitizerd`, which conflicts with iptsd: installing `sp9` (section 3) removes it again. To keep iptsd
-  instead, see the end of section 3.
+  instead, see [section 3](#3-install-the-packages).
 - Do not install `libwacom-surface` on Ubuntu 26.04 or Debian testing: the wiki warns of a bug there
   ([linux-surface#2076](https://github.com/linux-surface/linux-surface/issues/2076)).
 - Reboot and check that `uname -r` contains `surface`.
@@ -146,15 +146,6 @@ modules could serve there. Add the wiki's modules to the generator's module list
 **Secure Boot with DKMS.** Before rebooting, [enrol the DKMS key](#4-kernel-modules-sp9-dkms-and-secure-boot).
 Without it the modules cannot load and devices such as the Type Cover and touchscreen can stop working.
 
-After rebooting with the new kernel command line, initramfs, PSR settings and modules, run these checks.
-
-```sh
-sp9-ctl packages                                   # versions, the sp9-dkms modules of the running kernel, the update command
-sudo /usr/libexec/sp9-helper/post-install-check.sh # report in ~/sp9-check-<host>/
-```
-
-[Read the report](install.md#diagnostic-checks), then [verify the installation](#9-verify).
-
 ## 4. Kernel modules (sp9-dkms) and Secure Boot
 
 `sp9-dkms` carries this project's kernel patches as DKMS modules for linux-surface's kernel, and
@@ -203,6 +194,18 @@ kernel with its headers (`linux-headers-surface`), now and when a kernel arrives
 is loaded, and name a failed build with its log. `dkms` itself is in `/usr/sbin`, which a normal user's `PATH`
 lacks on **Debian**: run `sudo dkms status` there.
 
+### Check
+
+After rebooting with the new kernel command line, initramfs, PSR settings and modules, run these checks.
+
+```sh
+sp9-ctl packages                                   # versions, the sp9-dkms modules of the running kernel, the update command
+sudo /usr/libexec/sp9-helper/post-install-check.sh # report in ~/sp9-check-<host>/
+```
+
+[Read the report](install.md#diagnostic-checks). If you want the experimental camera package, follow
+[section 5](#5-cameras-experimental). Otherwise, [verify the installation](#6-verify).
+
 ## 5. Cameras (experimental)
 
 `sp9-libcamera` installs libcamera 0.8.0 with the patches of [userspace/libcamera](../userspace/libcamera/README.md)
@@ -247,37 +250,23 @@ removing it, and its risks are in [packaging/libcamera/README.md](../packaging/l
 
 [^libcamera-risk]: It is tied to the PipeWire version it was built for.
 
-## 6. Updates
+<a id="9-verify"></a>
 
-Updates come through the package manager, together with the distribution's:
-
-```sh
-sudo apt update && sudo apt full-upgrade
-```
-
-- A new linux-surface kernel arrives from linux-surface's repository. Until an `sp9-dkms` update covers it, DKMS
-  skips it and the kernel's own modules load (section 4); `sp9-ctl packages` says "not covered".
-- `sp9-ctl packages` (also part of `sp9-ctl status`) lists the installed versions and prints the update command. The
-  helper only reads the package database and DKMS's state; it never downloads or installs anything. The desktop's
-  update notifier tells you of new packages.
-- Changes of the repository key (a renewed signing subkey) arrive as updates of `sp9-archive-keyring`, well before
-  the old one expires.
-
-## 7. Remove everything
-
-Purge also removes the helper's settings in `/etc/sp9`, its reports in `/var/lib/sp9` and the iptsd drop-in it wrote:
+## 6. Verify
 
 ```sh
-sudo apt purge 'sp9*'
-sudo rm -f /etc/apt/sources.list.d/sp9.sources /usr/share/keyrings/sp9-archive-keyring.gpg
-sudo apt update
+uname -r                                           # contains "surface"
+sp9-ctl packages
+systemctl status sp9-helperd sp9-digitizerd sp9-psr1
+sudo cat /sys/kernel/debug/dri/0000:00:02.0/i915_edp_psr_status    # PSR mode: PSR1 enabled
 ```
 
-Removing `sp9-dkms` (and `sp9-dkms-bluetooth`) removes its modules from every kernel. The DKMS signing key and its MOK enrolment stay
-(`sudo mokutil --delete /var/lib/dkms/mok.pub` revokes it). linux-surface's kernel and repository are removed as its
-wiki says; keep another kernel installed, and boot it, before you remove that one.
+More checks and the post-install check: [install.md](install.md#check-the-installation). Hardware expectations are
+in [hardware-status.md](hardware-status.md). A test report is welcome ([install.md](install.md#report-what-you-see)).
 
-## 8. What the packages do not cover
+<a id="8-what-the-packages-do-not-cover"></a>
+
+## 7. What the packages do not cover
 
 - Firmware for Wi-Fi, Bluetooth, i915 and the cameras. **Ubuntu:** `linux-firmware`. **Debian** has no
   `linux-firmware` package; with the `non-free-firmware` component enabled,[^non-free-firmware] install
@@ -294,14 +283,38 @@ wiki says; keep another kernel installed, and boot it, before you remove that on
 [^non-free-firmware]: The Debian installer adds it, debootstrap does not: add it to `Components:` in
     `/etc/apt/sources.list.d/debian.sources` or to the `deb` lines of `/etc/apt/sources.list`.
 
-## 9. Verify
+## Maintenance
+
+<a id="6-updates"></a>
+
+### Updates
+
+Updates come through the package manager, together with the distribution's:
 
 ```sh
-uname -r                                           # contains "surface"
-sp9-ctl packages
-systemctl status sp9-helperd sp9-digitizerd sp9-psr1
-sudo cat /sys/kernel/debug/dri/0000:00:02.0/i915_edp_psr_status    # PSR mode: PSR1 enabled
+sudo apt update && sudo apt full-upgrade
 ```
 
-More checks and the post-install check: [install.md](install.md#check-the-installation). Hardware expectations are
-in [hardware-status.md](hardware-status.md). A test report is welcome ([install.md](install.md#report-what-you-see)).
+- A new linux-surface kernel arrives from linux-surface's repository. Until an `sp9-dkms` update covers it, DKMS
+  skips it and the kernel's own modules load (section 4); `sp9-ctl packages` says "not covered".
+- `sp9-ctl packages` (also part of `sp9-ctl status`) lists the installed versions and prints the update command. The
+  helper only reads the package database and DKMS's state; it never downloads or installs anything. The desktop's
+  update notifier tells you of new packages.
+- Changes of the repository key (a renewed signing subkey) arrive as updates of `sp9-archive-keyring`, well before
+  the old one expires.
+
+<a id="7-remove-everything"></a>
+
+### Remove everything
+
+Purge also removes the helper's settings in `/etc/sp9`, its reports in `/var/lib/sp9` and the iptsd drop-in it wrote:
+
+```sh
+sudo apt purge 'sp9*'
+sudo rm -f /etc/apt/sources.list.d/sp9.sources /usr/share/keyrings/sp9-archive-keyring.gpg
+sudo apt update
+```
+
+Removing `sp9-dkms` (and `sp9-dkms-bluetooth`) removes its modules from every kernel. The DKMS signing key and its MOK enrolment stay
+(`sudo mokutil --delete /var/lib/dkms/mok.pub` revokes it). linux-surface's kernel and repository are removed as its
+wiki says; keep another kernel installed, and boot it, before you remove that one.

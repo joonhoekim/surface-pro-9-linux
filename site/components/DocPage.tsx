@@ -7,9 +7,9 @@ import { TocAside, TocInline } from "./Toc";
 import PanelToggles from "./PanelToggles";
 import FootnotePopover from "./FootnotePopover";
 import { githubUrl } from "@/lib/config";
-import { counterpart, isStale, neighbours, type DocEntry } from "@/lib/docs";
+import { counterpart, DISTRIBUTION_GUIDES, docFor, docsRoot, isStale, neighbours, type DocEntry } from "@/lib/docs";
 import { LANG_NAME_IN, STRINGS, otherLang, type Lang } from "@/lib/lang";
-import { renderDoc } from "@/lib/markdown";
+import { headingLink, renderDoc } from "@/lib/markdown";
 
 /**
  * Where the header's switch goes from a document: the same document in the other language, and
@@ -26,12 +26,35 @@ async function otherLanguage(entry: DocEntry, headingIds: string[]): Promise<Oth
   return { route: other.route, anchors: Object.fromEntries(headingIds.map((id, i) => [id, theirs[i]])) };
 }
 
-function PagerLink({ doc, lang, rel, dir }: { doc: DocEntry; lang: Lang; rel: "prev" | "next"; dir: string }) {
+type PageLink = Pick<DocEntry, "route" | "lang" | "navTitle">;
+
+// The distribution guides are alternatives. Return to the same checklist from each one.
+function pageLinks(entry: DocEntry): { prev?: PageLink; next?: PageLink } {
+  const { key, lang } = entry;
+  if (key !== "docs/install-prepare.md" && !DISTRIBUTION_GUIDES.includes(key)) return neighbours(entry);
+  const guide = docFor("docs/install.md", lang);
+  const choose = {
+    lang: guide.lang,
+    route: headingLink(guide.key, /^Support$/, lang),
+    navTitle: STRINGS[guide.lang].chooseDistribution,
+  };
+  if (key === "docs/install-prepare.md") return { prev: guide, next: choose };
+  return {
+    prev: choose,
+    next: {
+      lang: guide.lang,
+      route: headingLink(guide.key, /^Check the installation$/, lang),
+      navTitle: STRINGS[guide.lang].checkInstallation,
+    },
+  };
+}
+
+function PagerLink({ doc, lang, rel, dir }: { doc: PageLink; lang: Lang; rel: "prev" | "next"; dir: string }) {
   return (
     <Link href={doc.route} className={`pager-${rel}`} rel={rel}>
       <span className="pager-dir">{dir}</span>
       <span className="pager-title" lang={doc.lang === lang ? undefined : doc.lang}>
-        {doc.slug.length === 0 ? STRINGS[doc.lang].overview : doc.navTitle}
+        {doc.route === docsRoot(doc.lang) ? STRINGS[doc.lang].overview : doc.navTitle}
       </span>
     </Link>
   );
@@ -43,7 +66,7 @@ export default async function DocPage({ entry }: { entry: DocEntry }) {
   const words = STRINGS[lang];
   const doc = await renderDoc(entry);
   const other = await otherLanguage(entry, doc.headingIds);
-  const { prev, next } = neighbours(entry);
+  const { prev, next } = pageLinks(entry);
   // for a reader of the other language, in that language: there is no page to switch to
   const reader = otherLang(lang);
   const stale = isStale(entry) ? counterpart(entry) : undefined;

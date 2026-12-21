@@ -1,11 +1,11 @@
-<!-- source-blob: 78749a28beab -->
+<!-- source-blob: b305eca8e8f3 -->
 # surface-pro-9-linux
 
 **Intel Surface Pro 9**(SKU `Surface_Pro_9_2038`, 이하 SP9)에서 리눅스를 쓰기 위한 커널 패치, 패키지,
 NixOS 모듈을 제공한다. [linux-surface](https://github.com/linux-surface/linux-surface)를 기반으로 하며
 Surface Pro 9 5G(ARM)는 지원하지 않는다.
 
-[English](README.md) · [설치 안내](docs/install.ko.md) · [하드웨어 상태](#하드웨어-상태) · [웹사이트](https://joonhoekim.github.io/surface-pro-9-linux/ko/)
+[English](README.md) · [설치 안내](docs/install.ko.md) · [하드웨어 상태](#하드웨어-상태) · [문제 해결](docs/troubleshooting.ko.md) · [웹사이트](https://joonhoekim.github.io/surface-pro-9-linux/ko/)
 
 배터리로 절전 상태를 유지할 때 **전력 소모가 윈도우의 2–4배**였다.
 높은 부하가 계속되면 뒷면도 윈도우보다 뜨거워졌다. 카메라 지원 범위는 배포판과 커널에 따라 다르다.

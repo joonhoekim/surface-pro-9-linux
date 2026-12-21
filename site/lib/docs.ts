@@ -60,38 +60,47 @@ const KO_PREFIX = "ko";
 
 /** Group of a file under docs/: first matching rule; anything else lands in "more". */
 const DOCS_GROUPS: [RegExp, DocGroup][] = [
-  [/^docs\/repository\.md$/, "project"],
+  [/^docs\/(repository|releasing)\.md$/, "project"],
   [/^docs\/research\/gaps\//, "gaps"],
   [/^docs\/research\/control\//, "control"],
-  [/^docs\/(install|install-[^/]+|nixos|helper|helper-[^/]+|digitizerd|digitizerd-internals)\.md$/, "guide"],
+  [/^docs\/hardware-status\.md$/, "start"],
+  [/^docs\/install(-[^/]+)?\.md$/, "install"],
+  [/^docs\/(troubleshooting|nixos|helper|helper-[^/]+|digitizerd|digitizerd-internals)\.md$/, "guide"],
   [/^docs\/(hardware|hardware-[^/]+|test-[^/]+)\.md$/, "status"],
   [/^docs\/reference\//, "status"],
 ];
 
-const GROUP_ORDER: DocGroup[] = ["project", "guide", "status", "gaps", "control", "more", "source"];
+const GROUP_ORDER: DocGroup[] = ["start", "install", "guide", "status", "project", "source", "gaps", "control", "more"];
 
-/** Preferred order inside the groups; files not listed follow, sorted by path. */
-const ORDER = [
-  "README.md",
-  "docs/repository.md",
-  ...ROOT_PAGES,
-  "docs/install.md",
-  "docs/install-prepare.md",
+/** Pick one of these guides after preparing the device. */
+export const DISTRIBUTION_GUIDES = [
   "docs/install-debian-ubuntu.md",
   "docs/install-arch.md",
   "docs/install-nixos.md",
   "docs/install-from-source.md",
+];
+
+/** Preferred order inside the groups; files not listed follow, sorted by path. */
+const ORDER = [
+  "README.md",
+  "docs/hardware-status.md",
+  "docs/install.md",
+  "docs/install-prepare.md",
+  ...DISTRIBUTION_GUIDES,
   "docs/install-reference.md",
-  "docs/nixos.md",
+  "docs/troubleshooting.md",
   "docs/helper.md",
   "docs/helper-reference.md",
   "docs/digitizerd.md",
   "docs/digitizerd-internals.md",
-  "docs/hardware-status.md",
-  "docs/test-plan.md",
+  "docs/nixos.md",
   "docs/test-results.md",
+  "docs/test-plan.md",
   "docs/hardware.md",
   "docs/reference/README.md",
+  "docs/repository.md",
+  ...ROOT_PAGES,
+  "docs/releasing.md",
   "docs/research/gaps/README.md",
   "docs/research/gaps/pen-touch.md",
   "docs/research/gaps/pen-vendor-exchange.md",
@@ -121,12 +130,10 @@ const ORDER = [
 const PARENTS: Record<string, string> = {
   "docs/digitizerd-internals.md": "docs/digitizerd.md",
   "docs/install-reference.md": "docs/install.md",
+  "docs/reference/README.md": "docs/hardware.md",
   "docs/helper-reference.md": "docs/helper.md",
   "docs/install-prepare.md": "docs/install.md",
-  "docs/install-debian-ubuntu.md": "docs/install.md",
-  "docs/install-arch.md": "docs/install.md",
-  "docs/install-nixos.md": "docs/install.md",
-  "docs/install-from-source.md": "docs/install.md",
+  ...Object.fromEntries(DISTRIBUTION_GUIDES.map((key) => [key, "docs/install.md"])),
 };
 
 /** Directories never searched for Markdown when git cannot be asked. */
@@ -204,7 +211,7 @@ function place(key: string): { slug: string[]; group: DocGroup } | null {
   const base = path.posix.basename(key, path.posix.extname(key));
   const tail = base.toLowerCase() === "readme" ? [] : [base.toLowerCase()];
   if (dir === ".") {
-    if (key === "README.md") return { slug: [], group: "project" };
+    if (key === "README.md") return { slug: [], group: "start" };
     return ROOT_PAGES.includes(key) ? { slug: ["repo", ...tail], group: "project" } : null;
   }
   if (key.startsWith("docs/")) {

@@ -4,9 +4,9 @@
 In sections 1–3, install linux-surface's kernel and the packages from this project's signed pacman repository.
 
 - **First installation.** Read [section 4](#4-kernel-modules-sp9-dkms-and-secure-boot) before rebooting
-  with DKMS modules. Finish with [verification](#9-verify).
+  with DKMS modules. After rebooting, run the [checks](#check) and [verify the installation](#6-verify).
 - **Optional.** [Cameras](#5-cameras-experimental) are experimental.
-- **Maintenance.** [Update](#6-updates) or [remove the packages](#7-remove-everything).
+- **Maintenance.** [Update](#updates) or [remove the packages](#remove-everything).
 
 **Works; best effort.** Checked once on the device[^arch-run] ([results](test-results.md#arch-linux-packaged-route)).
 Arch is a rolling release and `sp9-dkms` is built for exact linux-surface kernel releases, so after a kernel update
@@ -157,16 +157,7 @@ whether that list is enough is unverified.
 
 [^image-read]: Read from the image on the device.
 
-### Check
-
-After rebooting with the new kernel command line, initramfs, PSR settings and modules, run these checks.
-
-```sh
-sp9-ctl packages                                   # versions, the sp9-dkms modules of the running kernel, the update command
-sudo /usr/lib/sp9-helper/post-install-check.sh     # report in ~/sp9-check-<host>/
-```
-
-[Read the report](install.md#diagnostic-checks), then [verify the installation](#9-verify).
+If you installed DKMS modules, read [section 4](#4-kernel-modules-sp9-dkms-and-secure-boot) before rebooting.
 
 ## 4. Kernel modules (sp9-dkms) and Secure Boot
 
@@ -201,6 +192,18 @@ user.
 `sp9-ctl packages` and `sp9-dkms-status` show per module whether the DKMS build, the kernel's own copy or nothing
 is loaded, and name a failed build with its log.
 
+### Check
+
+After rebooting with the new kernel command line, initramfs, PSR settings and modules, run these checks.
+
+```sh
+sp9-ctl packages                                   # versions, the sp9-dkms modules of the running kernel, the update command
+sudo /usr/lib/sp9-helper/post-install-check.sh     # report in ~/sp9-check-<host>/
+```
+
+[Read the report](install.md#diagnostic-checks). If you want the experimental camera package, follow
+[section 5](#5-cameras-experimental). Otherwise, [verify the installation](#6-verify).
+
 ## 5. Cameras (experimental)
 
 `sp9-libcamera` installs libcamera 0.8.0 with the patches of [userspace/libcamera](../userspace/libcamera/README.md)
@@ -221,7 +224,40 @@ WirePlumber runs. What the package changes, how to turn it off without removing 
 [^libcamera-risk]: It is tied to the PipeWire version it was built for, so a PipeWire update to the next series
     waits for a rebuilt package.
 
-## 6. Updates
+<a id="9-verify"></a>
+
+## 6. Verify
+
+```sh
+uname -r                                           # contains "surface"
+cat /proc/cmdline                                  # contains pci=hpiosize=0 when sp9-cmdline took effect
+sp9-ctl packages
+systemctl status sp9-helperd sp9-digitizerd sp9-psr1
+sudo cat /sys/kernel/debug/dri/0000:00:02.0/i915_edp_psr_status    # PSR mode: PSR1 enabled
+```
+
+More checks and the post-install check: [install.md](install.md#check-the-installation). Hardware expectations are
+in [hardware-status.md](hardware-status.md). A test report is welcome ([install.md](install.md#report-what-you-see)).
+
+<a id="8-what-the-packages-do-not-cover"></a>
+
+## 7. What the packages do not cover
+
+- Firmware and microcode: `linux-firmware-intel`, `wireless-regdb` and `intel-ucode` (section 1).
+- The opt-in files of `userspace/platform` (codec pin patch, legacy audio, reboot after hibernation): installed under
+  `/usr/share/sp9-platform/optional/` and copied by hand when needed; none is needed with the current firmware.
+- `i915.enable_psr=1` where debugfs is locked down (section 3), and the kernel command line with a boot loader other
+  than a UKI one (section 3).
+- The tools the post-install check calls (the `diagnostics.enable` row in
+  [install-from-source.md](install-from-source.md#3-settings-the-nixos-module-makes-that-you-must-reproduce-by-hand);
+  `sp9-helper`'s optional dependencies name the Arch packages): install those you want.
+- The pen prototypes of [userspace/pen](../userspace/pen/README.md): the helper does what they did.
+
+## Maintenance
+
+<a id="6-updates"></a>
+
+### Updates
 
 Updates come through the package manager, together with the distribution's:
 
@@ -242,7 +278,9 @@ sudo pacman -Syu
 [^update-check]: It runs `checkupdates` (packages `pacman-contrib` and `fakeroot`) as an unprivileged dynamic user
     against a private copy of the sync databases.
 
-## 7. Remove everything
+<a id="7-remove-everything"></a>
+
+### Remove everything
 
 `pacman -R` keeps `.pacsave` copies of changed files in `/etc` and does not disable units:
 
@@ -258,28 +296,3 @@ sudo mkinitcpio -P                                 # if sp9-cmdline was installe
 Removing `sp9-dkms` (and `sp9-dkms-bluetooth`) removes its modules from every kernel. Parameters you added to
 another boot loader by hand stay. linux-surface's kernel and repository are removed as its wiki says; keep another
 kernel installed, and boot it, before you remove that one.
-
-## 8. What the packages do not cover
-
-- Firmware and microcode: `linux-firmware-intel`, `wireless-regdb` and `intel-ucode` (section 1).
-- The opt-in files of `userspace/platform` (codec pin patch, legacy audio, reboot after hibernation): installed under
-  `/usr/share/sp9-platform/optional/` and copied by hand when needed; none is needed with the current firmware.
-- `i915.enable_psr=1` where debugfs is locked down (section 3), and the kernel command line with a boot loader other
-  than a UKI one (section 3).
-- The tools the post-install check calls (the `diagnostics.enable` row in
-  [install-from-source.md](install-from-source.md#3-settings-the-nixos-module-makes-that-you-must-reproduce-by-hand);
-  `sp9-helper`'s optional dependencies name the Arch packages): install those you want.
-- The pen prototypes of [userspace/pen](../userspace/pen/README.md): the helper does what they did.
-
-## 9. Verify
-
-```sh
-uname -r                                           # contains "surface"
-cat /proc/cmdline                                  # contains pci=hpiosize=0 when sp9-cmdline took effect
-sp9-ctl packages
-systemctl status sp9-helperd sp9-digitizerd sp9-psr1
-sudo cat /sys/kernel/debug/dri/0000:00:02.0/i915_edp_psr_status    # PSR mode: PSR1 enabled
-```
-
-More checks and the post-install check: [install.md](install.md#check-the-installation). Hardware expectations are
-in [hardware-status.md](hardware-status.md). A test report is welcome ([install.md](install.md#report-what-you-see)).

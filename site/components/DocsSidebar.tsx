@@ -2,24 +2,23 @@
 // Copyright (C) 2026 Joonhoe Kim
 import Link from "next/link";
 import CurrentIntoView from "./CurrentIntoView";
-import { getNav, type DocGroup } from "@/lib/docs";
+import { getNav } from "@/lib/docs";
 import { LANG_NAME, STRINGS, type Lang } from "@/lib/lang";
-
-const GROUPS: DocGroup[] = ["project", "guide", "status", "gaps", "control", "more", "source"];
 
 function NavList({ lang, current }: { lang: Lang; current: string }) {
   const docs = getNav(lang);
   const words = STRINGS[lang];
-  const groups = GROUPS.filter((g) => docs.some((d) => d.group === g));
+  const groups = [...new Set(docs.map((d) => d.group))];
   return (
     <>
-      {groups.map((g) => (
-        <div className="nav-group" key={g}>
-          <h2 className="nav-group-title">{words.groups[g]}</h2>
-          <ul>
-            {docs
-              .filter((d) => d.group === g)
-              .map((d) => (
+      {groups.map((g) => {
+        const pages = docs.filter((d) => d.group === g);
+        const active = pages.some((d) => d.route === current);
+        return (
+          <details className="nav-group" key={g} open={active || g === "start" || g === "install" || g === "guide"}>
+            <summary className="nav-group-title">{words.groups[g]}</summary>
+            <ul>
+              {pages.map((d) => (
                 <li key={d.route} className={d.parent ? "nav-child" : undefined}>
                   <Link
                     href={d.route}
@@ -37,9 +36,10 @@ function NavList({ lang, current }: { lang: Lang; current: string }) {
                   </Link>
                 </li>
               ))}
-          </ul>
-        </div>
-      ))}
+            </ul>
+          </details>
+        );
+      })}
     </>
   );
 }

@@ -1,38 +1,34 @@
 # Installing
 
-For a first installation on a Surface Pro 9, start with Windows and the disk. If Linux is already installed,
-go straight to your distribution below. See [support](#support) for tested releases and camera availability.
+Already running Linux? [Choose your distribution](#support). If you have installed the device packages,
+[check the installation](#check-the-installation) or [troubleshoot a problem](troubleshooting.md).
 
 ## The steps
 
 1. [Prepare the device](install-prepare.md). Back up your files and save the BitLocker recovery key before
    changing partitions or UEFI settings.
-2. **Install Linux** in the free space with the distribution's installer. Keep the EFI system partition.
+2. Install Linux in the free space with the distribution's installer. Keep the EFI system partition.
    The NixOS guide includes this step.
-3. **Follow one guide** to install the kernel and device support.
-
-| Guide | What to install |
-|---|---|
-| [NixOS](install-nixos.md) | This repository's kernel and module from its flake |
-| [Debian and Ubuntu](install-debian-ubuntu.md) | linux-surface's kernel and this project's apt packages |
-| [Arch Linux](install-arch.md) | linux-surface's kernel and this project's pacman packages |
-| [From source](install-from-source.md) (other distributions) | Build this repository's kernel locally and run the install scripts |
-
-**Reboot once after installing the components**, then [check the installation](#check-the-installation).
-The kernel command line, initramfs, PSR and kernel modules take effect at boot.
+3. Follow **one guide** in the table below to install the kernel and device support.
+4. Reboot as directed in your guide, then [check the installation](#check-the-installation).
+   The kernel command line, initramfs, PSR and kernel modules take effect at boot.
 
 ## Support
 
-| Release | Support | On the device | Cameras (`sp9-libcamera`) |
-|---|---|---|---|
-| NixOS | Supported | Extensively, internal disk, dual boot[^nixos] | yes (module) |
-| Ubuntu 26.04 | Supported | Once[^once] | yes |
-| Debian 13 | Supported | Once[^once] | yes, with trixie-backports (PipeWire 1.6) |
-| Arch Linux | Works, best effort[^arch] | Once[^once] | yes |
-| Ubuntu 24.04 | Works without cameras, outside the support target | Once[^once] | no: neither camera works[^ubuntu-2404] |
-| Ubuntu 26.10, Debian testing | Best effort | Containers only | yes |
-| Any other ([from source](install-from-source.md)) | Best effort | Never | by hand |
+Select a release to open its guide. Debian, Ubuntu and Arch use the linux-surface kernel and this project's
+packages. NixOS and source builds use this project's kernel. [Compare components](install-reference.md#what-an-installation-consists-of).
 
+| Installation guide | Support | Device tests | Cameras |
+|---|---|---|---|
+| [NixOS](install-nixos.md) | Supported | Extensively, internal disk, dual boot[^nixos] | Yes, via the module |
+| [Ubuntu 26.04](install-debian-ubuntu.md) | Supported | Once[^once] | Yes |
+| [Debian 13](install-debian-ubuntu.md) | Supported | Once[^once] | Yes, with trixie-backports (PipeWire 1.6) |
+| [Arch Linux](install-arch.md) | Best effort[^arch] | Once[^once] | Yes |
+| [Ubuntu 24.04](install-debian-ubuntu.md) | Outside the support target | Once[^once] | No[^ubuntu-2404] |
+| [Ubuntu 26.10, Debian testing](install-debian-ubuntu.md) | Best effort | Containers only | Yes |
+| [Other distributions (from source)](install-from-source.md) | Best effort | None | Build by hand |
+
+On supported Debian, Ubuntu and Arch releases, cameras need the optional experimental `sp9-libcamera` package.
 Each packaged release gets a build of every applicable package. [Report your results](#report-what-you-see)
 for any distribution.
 
@@ -104,12 +100,16 @@ the build and the stock modules load. See [how to hold the kernel and which fixe
 
 ## Diagnostic checks
 
-Check PSR and the accelerometer rule. With the patched libcamera 0.8.0, `cam -l` should list both cameras.
+Check PSR and the accelerometer rule.
 
 ```sh
 sudo cat /sys/kernel/debug/dri/0000:00:02.0/i915_edp_psr_status    # "PSR mode: PSR1 enabled"
 cat /sys/bus/iio/devices/iio:device*/in_accel_hysteresis 2>/dev/null   # 0: the sensor rule applied
 ```
+
+**Cameras.** With `sp9-libcamera`, run `/usr/lib/sp9-libcamera/bin/cam -l` to check the packaged library.
+On NixOS or a source build with the patched libcamera, run `cam -l`. If either the front or rear camera is
+missing, [check the camera setup](troubleshooting.md#an-app-cannot-find-the-front-or-rear-camera).
 
 For a read-only **post-install check**, run the command for your system.[^check-path] It collects everything
 that can be checked unattended on any distribution. Read `summary.txt` first, then the file for each area

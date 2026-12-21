@@ -1,13 +1,13 @@
-<!-- source-blob: 447079fa3a86 -->
+<!-- source-blob: 54d01d80f281 -->
 # Debian과 Ubuntu
 
 [기기를 준비하고](install-prepare.ko.md) Debian이나 Ubuntu를 평소대로 설치한다.
 이어서 1–3절에 따라 linux-surface 커널을 설치하고 이 프로젝트의 서명된 apt 저장소에서 패키지를 설치한다.
 
 - **처음 설치할 때** DKMS 모듈을 설치했다면 재부팅 전에 [4절](#4-커널-모듈sp9-dkms과-secure-boot)을 읽는다.
-  마지막으로 [설치를 확인한다](#9-확인).
+  재부팅 후 [점검](#점검)을 실행하고 [설치를 확인한다](#6-확인).
 - **선택 사항**인 [카메라](#5-카메라실험적)는 실험 단계다.
-- **유지보수**가 필요하면 [업데이트](#6-업데이트)나 [모두 제거](#7-모두-제거)를 본다.
+- **유지보수**가 필요하면 [업데이트](#업데이트)나 [모두 제거](#모두-제거)를 본다.
 
 | 릴리스 | 지원 | 시험 |
 |---|---|---|
@@ -52,10 +52,10 @@ sudo update-grub
   끌어오게 둔다).[^debian-dkms] `--no-install-recommends`로 설치하면 컴파일러가 없어 `sp9-dkms` 빌드가 실패한다
   (`gcc: not found`, dkms 종료 상태 10). 복구: `sudo apt install gcc fakeroot && sudo dpkg --configure -a`.
 - **Debian**에는 `linux-firmware` 패키지가 없다: Wi-Fi, Bluetooth, i915, 카메라용 펌웨어는
-  `non-free-firmware` 컴포넌트에서 온다(8절).
+  `non-free-firmware` 컴포넌트에서 온다([7절](#7-패키지가-다루지-않는-것)).
 - `linux-image-surface`는 `iptsd`를 권장하므로, recommends가 켜져 있으면 여기서 apt가 그것을 설치한다. `sp9`는
   iptsd와 충돌하는 `sp9-digitizerd`에 의존하므로, `sp9`를 설치하면(3절) 다시 제거된다. 대신 iptsd를
-  유지하려면 3절 끝을 본다.
+  유지하려면 [3절](#3-패키지-설치)을 본다.
 - Ubuntu 26.04나 Debian testing에는 `libwacom-surface`를 설치하지 않는다: 위키가 거기서의 버그를 경고한다
   ([linux-surface#2076](https://github.com/linux-surface/linux-surface/issues/2076)).
 - 재부팅하고 `uname -r`에 `surface`가 들어 있는지 확인한다.
@@ -147,15 +147,6 @@ Initramfs: Ubuntu 24.04와 Debian 13은 initramfs-tools로, Ubuntu 26.04는 drac
 **Secure Boot가 켜져 있고 DKMS 모듈을 설치했다면** 재부팅 전에 [DKMS 키를 등록한다](#4-커널-모듈sp9-dkms과-secure-boot).
 키가 없으면 모듈이 로드되지 않아 Type Cover 키나 터치가 동작하지 않을 수 있다.
 
-한 번 재부팅해 커널 명령줄, initramfs, PSR, 커널 모듈을 적용한 뒤 다음 명령으로 점검한다.
-
-```sh
-sp9-ctl packages                                   # versions, the sp9-dkms modules of the running kernel, the update command
-sudo /usr/libexec/sp9-helper/post-install-check.sh # report in ~/sp9-check-<host>/
-```
-
-[보고서를 읽고](install.ko.md#진단) [설치를 확인한다](#9-확인).
-
 ## 4. 커널 모듈(sp9-dkms)과 Secure Boot
 
 `sp9-dkms`는 이 프로젝트의 커널 패치를 linux-surface 커널용 DKMS 모듈로 담고,
@@ -204,6 +195,18 @@ sudo /usr/libexec/sp9-helper/post-install-check.sh # report in ~/sp9-check-<host
 무엇이 올라왔는지 보여 주고, 실패한 빌드를 로그와 함께 알려 준다. `dkms` 자체는 `/usr/sbin`에 있는데,
 **Debian**에서는 일반 사용자의 `PATH`에 이 경로가 없다: 거기서는 `sudo dkms status`를 실행한다.
 
+### 점검
+
+한 번 재부팅해 커널 명령줄, initramfs, PSR, 커널 모듈을 적용한 뒤 다음 명령으로 점검한다.
+
+```sh
+sp9-ctl packages                                   # versions, the sp9-dkms modules of the running kernel, the update command
+sudo /usr/libexec/sp9-helper/post-install-check.sh # report in ~/sp9-check-<host>/
+```
+
+[보고서를 읽는다](install.ko.md#진단). 실험 단계인 카메라 패키지도 설치하려면 [5절](#5-카메라실험적)을 따른다.
+그렇지 않으면 바로 [설치를 확인한다](#6-확인).
+
 ## 5. 카메라(실험적)
 
 `sp9-libcamera`는 [userspace/libcamera](../userspace/libcamera/README.ko.md)의 패치를 얹은 libcamera 0.8.0을
@@ -248,37 +251,23 @@ trixie의 0.5.8로 남는다.
 
 [^libcamera-risk]: 빌드 대상이 된 PipeWire 버전에 묶여 있다.
 
-## 6. 업데이트
+<a id="9-확인"></a>
 
-업데이트는 배포판의 업데이트와 함께 패키지 관리자로 들어온다:
-
-```sh
-sudo apt update && sudo apt full-upgrade
-```
-
-- 새 linux-surface 커널은 linux-surface의 저장소에서 들어온다. `sp9-dkms` 업데이트가 그 커널을 지원할 때까지 DKMS는
-  그것을 건너뛰고 커널 자체 모듈이 올라온다(4절). `sp9-ctl packages`는 "not covered"라고 한다.
-- `sp9-ctl packages`(`sp9-ctl status`에도 포함)는 설치된 버전을 나열하고 업데이트 명령을 출력한다.
-  도우미는 패키지 데이터베이스와 DKMS 상태를 읽기만 한다. 아무것도 내려받거나 설치하지 않는다. 데스크톱의
-  업데이트 알림이 새 패키지를 알려 준다.
-- 저장소 키의 변경(갱신된 서명 서브키)은 `sp9-archive-keyring`의 업데이트로, 이전 키가 만료되기 한참 전에
-  들어온다.
-
-## 7. 모두 제거
-
-purge는 `/etc/sp9`의 도우미 설정, `/var/lib/sp9`의 보고서, 도우미가 쓴 iptsd drop-in도 제거한다:
+## 6. 확인
 
 ```sh
-sudo apt purge 'sp9*'
-sudo rm -f /etc/apt/sources.list.d/sp9.sources /usr/share/keyrings/sp9-archive-keyring.gpg
-sudo apt update
+uname -r                                           # contains "surface"
+sp9-ctl packages
+systemctl status sp9-helperd sp9-digitizerd sp9-psr1
+sudo cat /sys/kernel/debug/dri/0000:00:02.0/i915_edp_psr_status    # PSR mode: PSR1 enabled
 ```
 
-`sp9-dkms`(와 `sp9-dkms-bluetooth`)를 제거하면 모든 커널에서 그 모듈이 제거된다. DKMS 서명 키와 그 MOK 등록은 남는다
-(`sudo mokutil --delete /var/lib/dkms/mok.pub`로 철회한다). linux-surface의 커널과 저장소는 linux-surface
-위키에 적힌 대로 제거한다. 그 커널을 제거하기 전에 다른 커널을 설치해 두고 그것으로 부팅한다.
+더 많은 점검과 설치 후 점검: [install.md](install.ko.md#설치-점검). 하드웨어에서 기대할 것은
+[hardware-status.md](hardware-status.ko.md)에 있다. 시험 보고를 환영한다([install.md](install.ko.md#본-것-보고하기)).
 
-## 8. 패키지가 다루지 않는 것
+<a id="8-패키지가-다루지-않는-것"></a>
+
+## 7. 패키지가 다루지 않는 것
 
 - Wi-Fi, Bluetooth, i915, 카메라용 펌웨어. **Ubuntu:** `linux-firmware`. **Debian**에는
   `linux-firmware` 패키지가 없다. `non-free-firmware` 컴포넌트를 켠 뒤[^non-free-firmware]
@@ -294,14 +283,38 @@ sudo apt update
 [^non-free-firmware]: Debian 설치 프로그램은 이를 더하고, debootstrap은 더하지 않는다:
     `/etc/apt/sources.list.d/debian.sources`의 `Components:`나 `/etc/apt/sources.list`의 `deb` 줄에 더한다.
 
-## 9. 확인
+## 유지보수
+
+<a id="6-업데이트"></a>
+
+### 업데이트
+
+업데이트는 배포판의 업데이트와 함께 패키지 관리자로 들어온다:
 
 ```sh
-uname -r                                           # contains "surface"
-sp9-ctl packages
-systemctl status sp9-helperd sp9-digitizerd sp9-psr1
-sudo cat /sys/kernel/debug/dri/0000:00:02.0/i915_edp_psr_status    # PSR mode: PSR1 enabled
+sudo apt update && sudo apt full-upgrade
 ```
 
-더 많은 점검과 설치 후 점검: [install.md](install.ko.md#설치-점검). 하드웨어에서 기대할 것은
-[hardware-status.md](hardware-status.ko.md)에 있다. 시험 보고를 환영한다([install.md](install.ko.md#본-것-보고하기)).
+- 새 linux-surface 커널은 linux-surface의 저장소에서 들어온다. `sp9-dkms` 업데이트가 그 커널을 지원할 때까지 DKMS는
+  그것을 건너뛰고 커널 자체 모듈이 올라온다(4절). `sp9-ctl packages`는 "not covered"라고 한다.
+- `sp9-ctl packages`(`sp9-ctl status`에도 포함)는 설치된 버전을 나열하고 업데이트 명령을 출력한다.
+  도우미는 패키지 데이터베이스와 DKMS 상태를 읽기만 한다. 아무것도 내려받거나 설치하지 않는다. 데스크톱의
+  업데이트 알림이 새 패키지를 알려 준다.
+- 저장소 키의 변경(갱신된 서명 서브키)은 `sp9-archive-keyring`의 업데이트로, 이전 키가 만료되기 한참 전에
+  들어온다.
+
+<a id="7-모두-제거"></a>
+
+### 모두 제거
+
+purge는 `/etc/sp9`의 도우미 설정, `/var/lib/sp9`의 보고서, 도우미가 쓴 iptsd drop-in도 제거한다:
+
+```sh
+sudo apt purge 'sp9*'
+sudo rm -f /etc/apt/sources.list.d/sp9.sources /usr/share/keyrings/sp9-archive-keyring.gpg
+sudo apt update
+```
+
+`sp9-dkms`(와 `sp9-dkms-bluetooth`)를 제거하면 모든 커널에서 그 모듈이 제거된다. DKMS 서명 키와 그 MOK 등록은 남는다
+(`sudo mokutil --delete /var/lib/dkms/mok.pub`로 철회한다). linux-surface의 커널과 저장소는 linux-surface
+위키에 적힌 대로 제거한다. 그 커널을 제거하기 전에 다른 커널을 설치해 두고 그것으로 부팅한다.

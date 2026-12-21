@@ -623,7 +623,8 @@ img {
   display: none;
 }
 .nav-group + .nav-group {
-  margin-top: 1.25rem;
+  margin-top: 0.35rem;
+  border-top: 1px solid var(--border);
 }
 .nav-group-title,
 .toc-title {
@@ -633,6 +634,15 @@ img {
   color: var(--fg-muted);
   margin: 0 0 0.4rem;
   font-weight: 650;
+}
+.nav-group-title {
+  cursor: pointer;
+  padding: 0.55rem 0.25rem;
+  margin: 0;
+}
+.nav-group-title:hover,
+.nav-group:has([aria-current="page"]) > summary {
+  color: var(--accent);
 }
 .docs-nav ul,
 .toc ul {
@@ -1166,7 +1176,7 @@ html[data-nav-hidden][data-toc-hidden] .doc {
     border-radius: 8px;
     padding: 0.5rem 0.9rem;
   }
-  .docs-nav-narrow summary {
+  .docs-nav-narrow > summary {
     cursor: pointer;
     font-weight: 600;
     font-size: 0.92rem;
