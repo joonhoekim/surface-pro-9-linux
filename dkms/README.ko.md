@@ -1,4 +1,4 @@
-<!-- source-blob: f09b2547f610 -->
+<!-- source-blob: b4f282016be8 -->
 # dkms/
 
 이 저장소의 커널 패치를 linux-surface 패키지 커널 위의 DKMS 모듈로 만든 것이다. Debian/Ubuntu와 Arch용이다.
@@ -56,6 +56,9 @@ NixOS 경로는 이것을 쓰지 않는다. 모든 패치를 넣어 커널 전�
   배포하면 안 된다. IPU6이 IR 센서를 기다리게 된다), `intel-ipu6-isys` 안의 0030이 필요하다. IR 카메라에는 이
   저장소의 커널이 필요하다. 0030이 없으면 linux-surface 커널에서 packed와 8비트 형식은 여전히 잘려서 온다.
   libcamera는 unpacked 형식을 쓰므로 영향을 받지 않는다.
+- **0038**(절전 뒤 HID 센서 복구)은 `struct hid_sensor_common`에서 필드를 하나 뺀다.
+  `hid-sensor-trigger`만 교체하면 다른 센서 드라이버는 기존 레이아웃을 그대로 쓴다.
+  이 수정을 쓰려면 [전체 커널 패치](../kernel/README.ko.md)를 적용해 빌드한다.
 
 ## 소스를 만드는 방법
 

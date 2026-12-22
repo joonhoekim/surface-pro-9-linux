@@ -1,4 +1,4 @@
-<!-- source-blob: 689e5e7ac7b0 -->
+<!-- source-blob: 56d62e0931e8 -->
 # kernel/
 
 고정된 base 위에 얹는 패치 시리즈다. 커널 포크는 없다. base를 받아 linux-surface 시리즈와
@@ -163,6 +163,7 @@ sp9 커널이 멈추면 전원 버튼을 10초 눌러 기기를 끈다. 다시 �
 | Bluetooth: LE legacy OOB 페어링 | 0023 | 대역 외로 받은 Temporary Key를 쓰는 LE legacy 페어링: Add Remote OOB Data의 확장 형식에서 `hash192`로 준 16 B를 TK로 쓴다(Type Cover 펜 슬롯을 통한 Slim Pen 2의 결합). 이 페어링에서 호스트는 자기 identity key도 내놓는다. 그것을 받지 못한 펜은 재연결을 위한 광고를 하지 않는다. 상대에 대해 TK가 저장되어 있는 동안 그것을 쓰지 않을 페어링은 Just Works로 물러나지 않고 거부한다(OOB Not Available). 그 TK로 페어링이 끝나면 TK를 버린다. 기기에서 확인했다. 처음에는 올린 모듈로, 그다음 이 패치로 빌드해 부팅한 커널에서: LTK와 IRK가 저장된 커버 결합, 펜의 유휴 끊김 뒤 재연결. 거부는 부팅한 커널에서 `btmon`으로 확인했다. responder 경로와 Secure Connections OOB 데이터가 있는 경로는 컴파일 시험만 했다 |
 | Bluetooth: 다시 페어링한 장치의 재연결 | 0024 | 장치를 다시 페어링해 IRK가 바뀌면 컨트롤러 resolving list의 항목을 바꾼다. 이것이 없으면 같은 부팅에서 다시 본딩한 장치(Slim Pen 2)는 컨트롤러가 풀 수 없는 주소로 광고하고, 어댑터 전원을 껐다 켤 때까지 재연결되지 않는다. 이 패치로 빌드한 커널에서 확인했다 |
 | PMC: 저전력 모드 요구 조건 | 0032 | Alder Lake-L이 쓰는 `tgl_l_pmc_dev`와 `tgl_pmc_dev`는 `sub_req_show`를 두지 않아서 `pmc_core/substate_requirements`가 비어 읽혔다. 이 패치로 그 파일은 S0i2.0/S0i3.0 요구 조건을 latch된 상태와 현재 상태와 함께 나열한다([standby.md](../docs/research/control/standby.ko.md) 12절). 디버깅 전용이고 전력 동작은 바뀌지 않는다 |
+| 센서: 절전 뒤 자동 회전 | 0038 | 마지막 사용자가 가속도계 사용을 중단한 뒤 3초 안에 시스템이 잠들면 센서 전원이 꺼져도 runtime PM 상태는 active일 수 있다. 복귀할 때 runtime PM 참조를 유지한 채 센서를 다시 켠다 |
 | 터치: ithc | 0033 | RX 인터럽트 하나를 놓치면 상태 비트가 남아 있고, THC는 더 이상 인터럽트를 내지 않으며, 링 버퍼가 차면 입력이 멈춘다. 이제 드라이버는 처리 뒤 상태를 다시 확인해 남은 것이 있는 동안 되풀이하고, deferrable 500 ms 타이머가 데이터가 남아 있는데 직전 확인 이후 스레드가 돌지 않았으면 인터럽트 스레드를 깨운다([입력 멈춤 진단](../docs/digitizerd-internals.ko.md#14-터치와-펜이-같이-멈출-때)) |
 | Type Cover 백라이트 | 0017 | `hid-surface`의 `surface::kbd_backlight` LED. Feature 213(0x517)의 단계 0/3/6/12를 0–3에 대응시키고, 쓰기는 Output 213, 읽기는 Feature 214로 한다. 백라이트 키(0x515)가 오면 Feature 214를 다시 읽어 `brightness_hw_changed`로 알린다 |
 
@@ -182,6 +183,7 @@ sp9 커널이 멈추면 전원 버튼을 10초 눌러 기기를 끈다. 다시 �
 | 0027–0031 | 배포하지 않음 | IR 카메라에는 이 저장소의 커널이 필요하다. 0030이 없으면 packed와 8비트 형식이 잘린 채 남지만 libcamera는 그 형식을 쓰지 않는다. 배포하려면 새 `vd55g0` 모듈과 `ipu-bridge` 모듈 안의 0027이 필요한데, 이것은 드라이버 없이 나가면 안 된다 |
 | 0032 | 배포하지 않음 | debugfs 파일 하나뿐이다. 패키지 커널 사용자에게 얻을 것이 없다 |
 | 0034–0037 | 아직 배포하지 않음 | `ov5693`, `ipu-bridge`, `dw9719` 모듈에 들어갈 것이다 |
+| 0038 | 배포하지 않음 | HID 센서 드라이버들이 공유하는 `struct hid_sensor_common`의 레이아웃이 바뀐다. 커널과 모듈을 함께 빌드한다 |
 | 0023, 0024 | `sp9-dkms-bluetooth` | 별도 패키지: `bluetooth.ko` 전체를, 실행 중인 커널 릴리스와 정확히 같은 `net/bluetooth`에서만 빌드한다 |
 
 ## 넣지 않은 것

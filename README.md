@@ -44,7 +44,7 @@ test IDs and known limits. [Other distributions have separate test results](docs
 | [Type Cover](docs/hardware-status.md#type-cover) | Works | Keyboard, touchpad and backlight work. |
 | [Buttons and tablet mode](docs/hardware-status.md#buttons-tablet-mode-and-lid) | Works | Detach the cover or fold it back for tablet mode. |
 | [Lid](docs/hardware-status.md#buttons-tablet-mode-and-lid) | Works | With an external monitor connected, logind ignores the lid. |
-| [Light and orientation sensors](docs/hardware-status.md#ambient-light-and-orientation-sensors) | Works | Rotation works. Automatic brightness is unverified. |
+| [Light and orientation sensors](docs/hardware-status.md#ambient-light-and-orientation-sensors) | Works | Rotation works but can stop after suspend on kernels without patch 0038. Automatic brightness is unverified. |
 | [Battery and charger](docs/hardware-status.md#battery-and-charging) | Works | Both USB-C ports charge. Set the 80 % limit in UEFI. |
 | [USB-C](docs/hardware-status.md#usb-c) | Works | Both ports drive external displays. USB peripherals are unverified. |
 | [Fan and temperatures](docs/hardware-status.md#fan-and-temperatures) | Works (reading) | Fan speed and 11 temperature channels are readable. |

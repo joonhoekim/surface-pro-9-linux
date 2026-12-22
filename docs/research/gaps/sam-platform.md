@@ -260,8 +260,11 @@ Each item is the check, followed by its result on Linux 7.3.4 where there is one
     [`userspace/platform/udev/rules.d/61-sp9-sensors.rules`](../../../userspace/platform/udev/rules.d/61-sp9-sensors.rules) sets the
     sensitivity to 0 (NixOS option `sensors.enable`). With the rule applied at boot and iio-sensor-proxy running, the screen follows
     when the device is turned, in a compositor that reads iio-sensor-proxy (observed, SAM-7). The figures are in
-    [test-results.md](../../test-results.md) under SAM-7. The kernel is left alone: a driver cannot produce what the transport does
-    not deliver, and the sensitivity is a value for user space to choose.
+    [test-results.md](../../test-results.md) under SAM-7. User space sets the sensitivity.
+    A separate failure occurs when the last user releases the sensor within 3 s of suspend. System suspend
+    cuts power before runtime autosuspend runs. The next request sees an active device and skips runtime
+    resume. [Patch 0038](../../../kernel/README.md) uses `pm_runtime_get_if_active()` to hold a reference
+    while restoring power. After `pm_runtime_put_autosuspend()`, an idle sensor can power down again.
 13. Watching SAM events: enable the `surface_aggregator` tracepoints and look at the events that arrive on lid, power, load and charging changes (G6, G7).
     Result (measured, idle only): see G6. Lid and charger changes were not traced (SAM-8).
 14. Shutdown: whether the device turns off completely after `poweroff` on a kernel that includes linux-surface `0011-surface-shutdown.patch` (G12).

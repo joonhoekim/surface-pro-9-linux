@@ -1,4 +1,4 @@
-<!-- source-blob: 1e666cb68ca7 -->
+<!-- source-blob: f91814317aab -->
 # SAM과 플랫폼 장치: 윈도우 기준과 linux-surface의 차이
 
 요컨대 linux-surface의 SP9 SAM 노드 구성은 윈도우가 쓰는 것과 맞고, Type Cover, 버튼, 태블릿 스위치, 배터리와
@@ -261,8 +261,11 @@ linux-surface에 없는 노드: SAM/SAM(`ssam:01:01:01:00:00`, rtc-surface; 이 
     [`userspace/platform/udev/rules.d/61-sp9-sensors.rules`](../../../userspace/platform/udev/rules.d/61-sp9-sensors.rules)가
     감도를 0으로 정한다(NixOS 옵션 `sensors.enable`). 부팅 때 규칙이 적용되고 iio-sensor-proxy가 돌고 있으면, iio-sensor-proxy를
     읽는 컴포지터에서 기기를 돌릴 때 화면이 따라간다(관찰, SAM-7). 수치는
-    [test-results.md](../../test-results.ko.md)의 SAM-7에 있다. 커널은 건드리지 않는다: 전송이 넘겨주지 않는 것을 드라이버가
-    만들어 낼 수 없고, 감도는 사용자 공간이 고를 값이다.
+    [test-results.md](../../test-results.ko.md)의 SAM-7에 있다. 감도는 사용자 공간에서 설정한다.
+    마지막 사용자가 센서 사용을 중단한 뒤 3초 안에 시스템이 잠들면 별개의 문제가 생긴다. runtime PM의
+    autosuspend가 실행되기 전에 시스템 절전으로 전원이 꺼진다. 다음 요청은 장치 상태가 active라서 runtime
+    resume을 건너뛴다. [패치 0038](../../../kernel/README.ko.md)은 `pm_runtime_get_if_active()`로 참조를 잡고
+    전원을 복구한다. `pm_runtime_put_autosuspend()`로 참조를 놓으면 쓰지 않는 센서는 다시 꺼질 수 있다.
 13. SAM 이벤트 관찰: `surface_aggregator` tracepoint를 켜고 덮개, 전원, 부하, 충전 변화 때 들어오는 이벤트를 본다(G6, G7).
     결과(측정, 유휴만): G6 참고. 덮개와 충전기 변화는 트레이스하지 않았다(SAM-8).
 14. 종료: linux-surface `0011-surface-shutdown.patch`를 포함한 커널에서 `poweroff` 뒤 기기가 완전히 꺼지는지(G12).

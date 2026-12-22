@@ -1,4 +1,4 @@
-<!-- source-blob: 00b1dc4593b2 -->
+<!-- source-blob: 0d1eedb3f369 -->
 # 시험 계획
 
 먼저 [설치 후 점검](#설치-후-점검사람-없이)으로 설정을 바꾸지 않고 현재 상태를 확인한다. 그다음 시험할 기능을 고른다.
@@ -121,7 +121,7 @@ NixOS 모듈의 `hardware.surface-pro-9.diagnostics.enable`(기본 켬)이 아�
 | SAM-4 | 남아 있는 팬 최소 RPM | 수동 | [sam-platform](research/gaps/sam-platform.ko.md) G2 | 윈도우에서 5분 부하 → 리눅스로 재부팅 → 5분 유휴 뒤 `sensors` | 패치 전: 낮은 온도에서도 약 3800 RPM 예상. 패치 후: 0 또는 낮은 RPM |
 | SAM-5 | 성능 모드 | 혼합: 소음 | [sam-platform](research/gaps/sam-platform.ko.md) 시험 4 | `platform_profile` 4단계마다 같은 부하(`stress-ng --cpu 12 -t 120`): `turbostat` PkgWatt, 팬 RPM, 소음 | 단계마다 PkgWatt와 RPM이 다르다. 표로 기록한다 |
 | SAM-6 | 배터리와 충전 | 혼합: AC 꽂기, 데스크톱 표시 | [sam-platform](research/gaps/sam-platform.ko.md) G9 | AC를 5번 꽂고 뽑는다. 80% 근처의 상태 | 꽂을 때마다 `ADP1/online`, `BAT1/status`, 데스크톱 표시가 갱신된다. 80%로 제한될 때의 상태 문자열을 기록한다 |
-| SAM-7 | 회전과 자세 센서 | 수동 | [sam-platform](research/gaps/sam-platform.ko.md) 시험 12 | 가속도와 방향 값을 읽으면서 기기를 네 방향으로 돌린다. iio-sensor-proxy가 있으면 `monitor-sensor`, 없으면 iio 버퍼 모드의 `accel_3d` | 방향 변화가 맞게 나온다. 화면이 따라 도는지는 회전을 처리하는 데스크톱에서만 기록한다 |
+| SAM-7 | 회전과 자세 센서 | 수동 | [sam-platform](research/gaps/sam-platform.ko.md) 시험 12 | 가속도와 방향 값을 읽으면서 기기를 네 방향으로 돌린다. iio-sensor-proxy가 있으면 `monitor-sensor`, 없으면 iio 버퍼 모드의 `accel_3d`. 감도 0에서 버퍼를 끄고 3초 안에 절전한 뒤 복귀 후 3초 안에 다시 켠다 | 5초의 읽기 타임아웃 없이 다시 값이 들어온다. 방향 변화가 맞게 나온다. 화면이 따라 도는지는 회전을 처리하는 데스크톱에서만 기록한다 |
 | SAM-8 | SAM 이벤트 관찰 | 혼합: 덮개와 충전기 변화 | [sam-platform](research/gaps/sam-platform.ko.md) G6, G7 | `surface_aggregator` 트레이스포인트를 켜고 덮개, 충전기, 부하를 바꾼다 | 들어오는 이벤트의 TC와 CID를 기록한다(개발용) |
 
 ## 오디오 (AUD)

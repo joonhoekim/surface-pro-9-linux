@@ -187,7 +187,8 @@ in
         iio-sensor-proxy (hardware.sensor.iio.enable, mkDefault) for automatic rotation and
         brightness, and the udev rule that sets the accelerometer's change sensitivity to 0:
         without it the proxy finds the buffer empty, falls back to polled reads, and those
-        take 5 s and return 0 on this hub.
+        take 5 s and return 0 on this hub. To restore sensor power when the last user
+        releases the accelerometer just before suspend, kernel.enable includes patch 0038.
       '';
     };
 

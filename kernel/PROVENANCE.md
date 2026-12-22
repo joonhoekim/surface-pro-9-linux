@@ -19,7 +19,7 @@ linux-surface/kernel PR carry a `Link:`.
 |---|---|
 | upstream (v7.4) | Merged into mainline (v7.4-rc). Dropped when the base moves to v7.4 or later |
 | pending (linux-surface/kernel#N) | Someone else's PR, not merged yet |
-| local | A patch of this repository. Not sent upstream or to linux-surface |
+| local | A patch developed in this repository |
 | local, unverified | As above, and the only evidence for the request format is observations from other devices and other users |
 | pending (linux-media list) | Someone else's patch posted to a kernel mailing list, not merged yet |
 
@@ -64,13 +64,14 @@ linux-surface/kernel PR carry a `Link:`.
 | 0035 | media: ipu-bridge: Set the dw9800k prescale for SSDB VCM type 0x11 | Joonhoe Kim | local, verified: with it the driver writes 0x60 to register 0x07 and the lens noise is 30 dB for a jump and 3 dB for a 50-code step, as with the register written by hand. 0x60 is the value the Windows camera driver initialises the VCM with. Compared by writing the register directly while recording with the internal microphones (jump 45–47 → 31 dB, steps of 50 32–35 → 3–4 dB) | [camera.md](../docs/research/gaps/camera.md) 6.6 |
 | 0036 | media: i2c: dw9719: Move the lens slowly on suspend and resume | Joonhoe Kim | local, verified. Parking the lens in steps of 16 every millisecond knocks it at the end, 40 dB above the room noise in the built-in microphone (measured with 0035); with the steps 10 ms apart the parking is 10–17 dB | [camera.md](../docs/research/gaps/camera.md) |
 | 0037 | media: i2c: dw9719: Start the resume ramp at the lens position | Joonhoe Kim | local, verified. After power-on the dw9800k current register reads 0x200; the resume ramp started near 0, so the lens knocked 45 dB above the room noise each time the camera started. Stepping from the register value brings the start down to 3–20 dB (one start in 23 had 31 dB, not explained) | [camera.md](../docs/research/gaps/camera.md) |
+| 0038 | iio: hid-sensor-trigger: Power active sensors back up after resume | Joonhoe Kim | local, tested as modules. The fix with a runtime PM reference was tested on linux-next. The 7.3.4 run used an earlier version. A full kernel build with 0038 remains unverified | [test-results.md](../docs/test-results.md) SAM-7 |
 
 ## DKMS
 
 Which patches ship as DKMS modules for linux-surface's packaged kernels ([dkms/](../dkms/README.md)), and what
 was checked. 0007 is not shipped (not needed: `ucsi_surface_hid` matches the generic HID group), 0014 is not
 shipped (it would rebuild i915; the platform component `psr` replaces it outside NixOS), 0023 and 0024 are the
-separate package `sp9-dkms-bluetooth`, 0027–0031 (IR camera, IPU6 capture path) are not shipped yet (the IR camera needs this repository's kernel), 0032 is not shipped (a debugfs file only), 0034–0037 are not shipped yet; all others are in `sp9-dkms`. 0033 in the `ithc` module is container-tested only; it was not loaded through `sp9-dkms` on the device. Generated from linux-surface `debian-7.3.4-2`
+separate package `sp9-dkms-bluetooth`, 0027–0031 (IR camera, IPU6 capture path) are not shipped yet (the IR camera needs this repository's kernel), 0032 is not shipped (a debugfs file only), 0034–0037 are not shipped yet, and 0038 changes a shared HID sensor structure and is excluded. All others are in `sp9-dkms`. 0033 in the `ithc` module is container-tested only; it was not loaded through `sp9-dkms` on the device. Generated from linux-surface `debian-7.3.4-2`
 (`7.3.4-2-surface`) and `arch-7.3.4-2` (`7.3.4-arch1-2-surface`); every patch applied without fuzz to those
 releases' files. linux-surface's releases from 7.3.5 on (`debian-7.3.5-1`, `debian-7.3.6-1`, `arch-7.3.5-1`) read the adapter rating themselves (`dptf/adapter_rating_mw`, on devices with the `has_dptf` property) and give the Surface Pro 9 its own registry group: there 0010 is skipped and 0012 is applied as `dkms/patches/0012-registry-sp9-dptf.patch`. Those releases are generated and container-tested in CI only, not loaded on the device. Built and checked in rootless containers against linux-surface's own header and kernel
 packages of those releases. On the device, under Ubuntu 26.04 with `7.3.4-2-surface` and Secure Boot off, all 12

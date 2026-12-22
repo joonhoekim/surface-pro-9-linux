@@ -1,4 +1,4 @@
-<!-- source-blob: b305eca8e8f3 -->
+<!-- source-blob: a74695da308f -->
 # surface-pro-9-linux
 
 **Intel Surface Pro 9**(SKU `Surface_Pro_9_2038`, 이하 SP9)에서 리눅스를 쓰기 위한 커널 패치, 패키지,
@@ -45,7 +45,7 @@ SP9 한 대에서 이 저장소의 커널로 NixOS를 실행한 결과다. 항�
 | [Type Cover](docs/hardware-status.ko.md#type-cover) | 동작 | 키보드, 터치패드, 백라이트가 동작한다. |
 | [버튼과 태블릿 모드](docs/hardware-status.ko.md#버튼-태블릿-모드-덮개) | 동작 | 커버를 떼거나 뒤로 접으면 태블릿 모드로 바뀐다. |
 | [덮개](docs/hardware-status.ko.md#버튼-태블릿-모드-덮개) | 동작 | 외부 모니터를 연결하면 logind가 덮개 동작을 무시한다. |
-| [조도 센서와 방향 센서](docs/hardware-status.ko.md#조도-센서와-방향-센서) | 동작 | 화면이 회전한다. 자동 밝기 조절은 미확인이다. |
+| [조도 센서와 방향 센서](docs/hardware-status.ko.md#조도-센서와-방향-센서) | 동작 | 화면이 회전한다. 패치 0038이 없는 커널에서는 절전 뒤 회전이 멈출 수 있다. 자동 밝기 조절은 미확인이다. |
 | [배터리와 충전기](docs/hardware-status.ko.md#배터리와-충전) | 동작 | 두 USB-C 포트로 충전할 수 있다. 80 % 충전 제한은 UEFI에서 설정한다. |
 | [USB-C](docs/hardware-status.ko.md#usb-c) | 동작 | 두 포트 모두 외부 화면을 지원한다. USB 주변기기는 미확인이다. |
 | [팬과 온도](docs/hardware-status.ko.md#팬과-온도) | 동작(읽기) | 팬 회전수와 온도 채널 11개의 값을 읽을 수 있다. |

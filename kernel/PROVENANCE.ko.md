@@ -1,4 +1,4 @@
-<!-- source-blob: 95e3b6456837 -->
+<!-- source-blob: 231d2843091b -->
 # 출처
 
 `patches/`의 패치마다 어디서 왔는지 적는다. 시리즈는 아래 base 위에 `git am`으로 적용한다.
@@ -20,7 +20,7 @@ linux-surface/kernel 풀 리퀘스트에서 가져온 패치에는 `Link:`가 �
 |---|---|
 | upstream (v7.4) | 메인라인(v7.4-rc)에 병합됨. base가 v7.4 이후로 옮겨 가면 뺀다 |
 | pending (linux-surface/kernel#N) | 다른 사람의 풀 리퀘스트, 아직 병합되지 않음 |
-| local | 이 저장소의 패치. 업스트림이나 linux-surface에 보내지 않았다 |
+| local | 이 저장소에서 개발한 패치 |
 | local, 미확인 | 위와 같고, 요청 형식의 근거가 다른 기기와 다른 사용자의 관찰뿐이다 |
 | pending (linux-media 리스트) | 커널 메일링 리스트에 올라온 다른 사람의 패치, 아직 병합되지 않음 |
 
@@ -65,13 +65,14 @@ linux-surface/kernel 풀 리퀘스트에서 가져온 패치에는 `Link:`가 �
 | 0035 | media: ipu-bridge: Set the dw9800k prescale for SSDB VCM type 0x11 | Joonhoe Kim | local, 확인됨: 이 패치로 드라이버가 레지스터 0x07에 0x60을 쓰고, 렌즈 소음은 점프 30 dB, 50 걸음 3 dB로 레지스터를 손으로 썼을 때와 같다. 0x60은 윈도우 카메라 드라이버가 VCM을 초기화하는 값이다. 내장 마이크로 녹음하면서 레지스터를 직접 써서 비교했다(점프 45–47 → 31 dB, 50 걸음 32–35 → 3–4 dB) | [camera.md](../docs/research/gaps/camera.ko.md) 6.6 |
 | 0036 | media: i2c: dw9719: Move the lens slowly on suspend and resume | Joonhoe Kim | local, 확인. 렌즈를 16씩 1 ms 간격으로 쉼 위치로 내리면 끝에서 부딪혀 내장 마이크에서 실내 잡음보다 40 dB 크다(0035와 함께 측정). 간격을 10 ms로 하면 내리는 소리는 10–17 dB다 | [camera.md](../docs/research/gaps/camera.ko.md) |
 | 0037 | media: i2c: dw9719: Start the resume ramp at the lens position | Joonhoe Kim | local, 확인. 전원이 켜진 직후 dw9800k 전류 레지스터는 0x200인데 깨어날 때의 램프가 0 근처에서 시작했으므로, 카메라가 켜질 때마다 렌즈가 실내 잡음보다 45 dB 크게 부딪혔다. 레지스터 값에서부터 걸어가면 켜질 때 소리는 3–20 dB다(23번 중 한 번은 31 dB, 원인 모름) | [camera.md](../docs/research/gaps/camera.ko.md) |
+| 0038 | iio: hid-sensor-trigger: Power active sensors back up after resume | Joonhoe Kim | local, 모듈로 시험. runtime PM 참조를 잡는 수정은 linux-next에서, 이전 버전은 7.3.4에서 시험했다. 0038을 포함해 빌드한 전체 커널은 미확인 | [test-results.md](../docs/test-results.ko.md) SAM-7 |
 
 ## DKMS
 
 linux-surface가 패키지로 내는 커널용 DKMS 모듈로 어느 패치를 내보내는지([dkms/](../dkms/README.ko.md)), 무엇을
 확인했는지. 0007은 내보내지 않는다(필요 없음: `ucsi_surface_hid`가 generic HID 그룹에 매치된다). 0014는 내보내지
 않는다(i915를 다시 빌드하게 된다. NixOS 밖에서는 플랫폼 구성요소 `psr`가 대신한다). 0023과 0024는
-별도 패키지 `sp9-dkms-bluetooth`이고, 0027–0031(IR 카메라, IPU6 캡처 경로)은 아직 내보내지 않으며(IR 카메라는 이 저장소의 커널이 필요하다), 0032는 내보내지 않고(debugfs 파일뿐), 0034–0037은 아직 내보내지 않는다. 나머지는 모두 `sp9-dkms`에 있다. `ithc` 모듈의 0033은 컨테이너에서만 시험했고 실기에서 `sp9-dkms`로 올리지 않았다. linux-surface `debian-7.3.4-2`
+별도 패키지 `sp9-dkms-bluetooth`이고, 0027–0031(IR 카메라, IPU6 캡처 경로)은 아직 내보내지 않으며(IR 카메라는 이 저장소의 커널이 필요하다), 0032는 내보내지 않고(debugfs 파일뿐), 0034–0037은 아직 내보내지 않는다. 0038은 HID 센서 드라이버가 공유하는 구조체를 바꾸므로 제외한다. 나머지는 모두 `sp9-dkms`에 있다. `ithc` 모듈의 0033은 컨테이너에서만 시험했고 실기에서 `sp9-dkms`로 올리지 않았다. linux-surface `debian-7.3.4-2`
 (`7.3.4-2-surface`)와 `arch-7.3.4-2`(`7.3.4-arch1-2-surface`)에서 생성했고, 모든 패치가 그 릴리스들의
 파일에 fuzz 없이 적용되었다. 7.3.5부터의 linux-surface 릴리스(`debian-7.3.5-1`, `debian-7.3.6-1`, `arch-7.3.5-1`)는 어댑터 정격을 스스로 읽고(`dptf/adapter_rating_mw`, `has_dptf` 속성이 있는 기기에서) Surface Pro 9에 고유한 레지스트리 그룹을 준다: 거기서는 0010을 건너뛰고 0012를 `dkms/patches/0012-registry-sp9-dptf.patch`로 적용한다. 그 릴리스들은 CI에서 생성하고 컨테이너에서 시험만 했으며 실기에서 올리지 않았다. 그 릴리스들의 linux-surface 자체 헤더와 커널
 패키지에 대해 rootless 컨테이너에서 빌드하고 확인했다. 실기에서는 Ubuntu 26.04, `7.3.4-2-surface`, Secure Boot 꺼짐 상태에서 DKMS가 빌드한 모듈 12개가

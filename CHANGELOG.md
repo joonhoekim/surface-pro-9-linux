@@ -8,6 +8,12 @@ a release fixes is the set of patches on them.
 
 ## [Unreleased]
 
+### Fixed
+
+- Kernel patch 0038 restores accelerometer reports when the desktop releases the sensor just before
+  suspend. Automatic rotation could stop working after resume. The fix is in the full kernel series
+  and is not included in `sp9-dkms`.
+
 ## [0.2.2] - 2026-12-20
 
 Also delivers the `0.2.1` digitizer fixes: stale force confirmations expire and hover is smoothed

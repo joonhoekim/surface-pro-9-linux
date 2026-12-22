@@ -1,4 +1,4 @@
-<!-- source-blob: 044824591354 -->
+<!-- source-blob: d7863590036d -->
 # NixOS 모듈 참조
 
 처음 설치할 때는 [NixOS 설치 안내](install-nixos.ko.md)를 따른다. 이미 쓰는 호스트에 적용하려면 이 flake에서
@@ -64,7 +64,7 @@ derivation을 빌드한다).
 | `touch.enable` | true | 디지타이저의 원시 데이터로 하는 터치와 펜(`touch.daemon`이 가리키는 데몬이 한다), 그리고 펜 끝 문턱값용 libinput quirk를 `/etc/libinput/local-overrides.quirks`로[^quirk] | `libinput/sp9-stylus.quirks` |
 | `touch.daemon` | `"iptsd"` | `"iptsd"`: [`userspace/iptsd`](../userspace/iptsd/README.ko.md)로 패치한 `pkgs.iptsd`와 함께 `services.iptsd.enable`, 그리고 프리셋을 `/etc/iptsd.d/surface-pro-9.conf`로.[^iptsd-preset] `"digitizerd"`: 단일 서비스 `sp9-digitizerd.service`(`multi-user.target`), 그 D-Bus 정책, `uinput` 모듈. 이때 iptsd는 빌드도 설치도 하지 않는다.[^digitizerd-mode] 입력 장치 이름은 두 경우 모두 같다 | `iptsd/surface-pro-9.conf`; `helper/crates/sp9-digitizerd`, [데몬 설정](digitizerd.ko.md) |
 | `digitizerd.package` | false | `touch.daemon = "iptsd"`일 때: `sp9-digitizerd` 패키지(데몬, 재생 도구, 유닛)를 iptsd 옆에 설치한다. 유닛을 시작하는 것은 없다 | [digitizerd.md](digitizerd.ko.md) |
-| `sensors.enable` | true | `hardware.sensor.iio.enable`(mkDefault; iio-sensor-proxy)과, 가속도계의 변화 감도를 0으로 쓰는 udev 규칙(`services.udev.packages`). 규칙이 없으면 프록시는 이 센서 허브에서 0만 받는다.[^sensors-why] 기기에서: 부팅 뒤 감도가 0으로 읽히고(측정) 화면이 기기 방향을 따른다(관찰, SAM-7).[^sensors-device] 절전 뒤의 상태는 미확인 | `udev/rules.d/61-sp9-sensors.rules` |
+| `sensors.enable` | true | `hardware.sensor.iio.enable`(mkDefault; iio-sensor-proxy)과, 가속도계의 변화 감도를 0으로 쓰는 udev 규칙(`services.udev.packages`). 규칙이 없으면 프록시는 이 센서 허브에서 0만 받는다.[^sensors-why] 기기에서: 부팅 뒤 감도가 0으로 읽히고(측정) 화면이 기기 방향을 따른다(관찰, SAM-7).[^sensors-device] `kernel.enable`에 포함된 패치 0038은 절전 뒤 센서 전원을 복구한다. | `udev/rules.d/61-sp9-sensors.rules` |
 | `pen.enable` | false | PATH의 펜 도구(`pen-haptic`, `surface-pen-connect`, `surface-pen-feedback`) | `userspace/pen/` |
 | `pen.connectService` | false | `systemd.packages`로 넣는 유닛(ExecStart만 store 경로로 바꾼다), `wantedBy = multi-user.target`, `hardware.bluetooth.enable`(mkDefault). `pen.enable`을 포함한다 | `userspace/pen/systemd/surface-pen-connect.service` |
 | `pen.feedbackService` | false | `systemd.packages`로 넣는 유닛 `surface-pen-feedback`(ExecStart를 store 경로로 바꾼다), `wantedBy = multi-user.target`. 펜의 속도를 디지타이저에 되돌려 주는데, Slim Pen 2는 연속 햅틱 파형에 이것이 필요하다.[^feedback-unit] `helper.enable`과 함께면 유닛은 설치만 되고 부팅 때 시작하지 않으며, 경고가 출력된다.[^feedback-helper] `pen.enable`을 포함한다 | `userspace/pen/systemd/surface-pen-feedback.service` |
@@ -138,6 +138,8 @@ derivation을 빌드한다).
     5 s 뒤 0을 돌려준다([research/gaps/sam-platform.md](research/gaps/sam-platform.ko.md) 시험 12).
 
 [^sensors-device]: iio-sensor-proxy를 읽는 컴포지터에서, 기기를 돌리면 화면이 따라 돈다.
+    데스크톱이 절전 직전에 가속도계 사용을 중단하면 udev 규칙만으로는 센서 전원을 복구할 수 없다.
+    모듈 시험의 결과와 한계는 [SAM-7](test-results.ko.md#nixos)에 있다.
 
 [^speakers-plumbing]: LADSPA 플러그인(`ladspaPlugins` = swh-plugins)은 `passthru.requiredLadspaPackages`를 거쳐
     PipeWire의 `LADSPA_PATH`에 닿는다. WirePlumber 규칙은 `/etc/wireplumber/`가 아니라 서비스의 `XDG_DATA_DIRS`로

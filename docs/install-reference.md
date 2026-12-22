@@ -108,6 +108,8 @@ The full list is [hardware-status.md](hardware-status.md).
   (observed). Call quality is unverified.
 - **Rotation.** The screen follows the device in a compositor that reads iio-sensor-proxy (observed). Whether
   your desktop holds the orientation while the cover is attached is the desktop's business.
+  If rotation stops after suspend, check whether the kernel includes patch 0038.
+  The [full kernel](../kernel/README.md) includes it. The DKMS packages do not.
 - **Touch.** Works in everyday use with `sp9-digitizerd` (observed). With its thresholds light taps and
   three-finger swipes are all caught, a palm is ignored while the pen hovers, and touch comes back after
   resume (measured). Touch does not wake the device from suspend.

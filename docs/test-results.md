@@ -35,7 +35,7 @@ for build and installation checks.
 
 ## NixOS
 
-This table covers this project's kernel. Earlier runs remain in chronological order.
+This table covers this project's kernel and a separate linux-next module test for SAM-7. Earlier runs remain in chronological order.
 
 | ID | Result | Evidence | Kernel | Config | Values, notes |
 |---|---|---|---|---|---|
@@ -200,6 +200,8 @@ This table covers this project's kernel. Earlier runs remain in chronological or
 | CAM-8 | pass | measured | 7.3.4 (patches 0001–0031) | `v4l2-ctl` raw capture on the IPU6 capture nodes; libcamera `cam`; PipeWire | Frames in error: IR GREY (8-bit) 0/211, packed 10-bit 0/211, unpacked 10-bit 0/211; front packed 0/110, unpacked 0/110 (before 0030: IR packed 197/211, 8-bit 205/212, front packed 109/110). libcamera front, rear and IR 30/30 frames each; all three cameras deliver through PipeWire |
 | CAM-8 | pass (beyond the test: face sign-in, not provided) | observed + measured | 7.3.4 (patches 0001–0031) | howdy 3.0.0 without PAM, fed from the PipeWire IR node through GStreamer and v4l2loopback | One enrolled model: closest distance 4.12 against the threshold 3.5, not recognised. Three models: facing the camera recognised 2/2, 3.5 s each including start-up. No face in view, and the camera covered: no face found, rejected. No spoofing test with a photo. Not wired into any PAM service |
 | AUD-7 | partial | measured (digital + recording) | 7.3.4 | `60-sp9-speakers.conf` with the volume stage (s^1.7) run as a separate `pipewire -c` instance, PipeWire 1.6.11, raw sink 100 % | Digital (1 kHz at −20 dBFS, relative to 100 %) 1/2/5/10/25/50/75 % = −68.0/−57.8/−44.2/−34.0/−20.5/−10.2/−4.2 dB; Windows table −57.0/−51.7/−42.0/−33.2/−20.5/−10.3/−4.3 dB. Mute and 0 % are silent. Acoustic, 1 kHz at −12 dBFS (SNR 19–64 dB): 5/10/25/50/75 % = −43.6/−33.0/−20.5/−10.0/−4.2 dB (relative to 100 %). At the low positions −30 dBFS and 200 Hz have an SNR under 10 dB (fan noise). Installed system: the speakers play at the restored volume after a reboot, before the volume is touched (observed). The low end is not yet checked by listening |
+| SAM-7 | pass | measured | 7.3.4, earlier version of 0038 | Disable the accelerometer buffer, suspend within 3 s and enable it on resume | With the original modules, reads returned 0 after 5 s in both trials. With the earlier fix, reads took 17–91 ms in 5/5 trials. The sensor also powered up after 8/8 desktop suspends |
+| SAM-7 | pass | measured | next-20261215, replacement `hid-sensor-trigger` module with the runtime PM reference used in 0038 | Same buffer test, polling every 2 s and desktop suspend | Buffer test reads took 50 and 17 ms. Four polls took 34–76 ms. After two desktop suspends, reads took 32 and 26 ms. An idle sensor powered down again and unused sensors stayed off. Screen rotation and a full 7.3.4 build with the final patch remain unverified |
 
 ## Ubuntu 26.04, packaged route
 

@@ -1,4 +1,4 @@
-<!-- source-blob: a7f9b424cf46 -->
+<!-- source-blob: 1e29baaee135 -->
 # 하드웨어 상태
 
 항목별 동작 여부는 [요약 표](../README.ko.md#하드웨어-상태)에서 확인할 수 있다.
@@ -615,8 +615,11 @@ PEN-1부터 PEN-9까지 통과했다.
   허브가 변화가 있을 때만 보고하기 때문이다. iio-sensor-proxy는 버퍼 드라이버를 통해 허브의 리포트에서 값을
   받는다. 조도 센서를 가리면 517–616 lux에서 0.00–0.51 lux로 떨어진다(DSP-4,
   iio-sensor-proxy를 거쳐).
-- **미확인.** 커버 자세에 따라 방향을 고정하는 것과 데스크톱의 회전 잠금. 절전 뒤의
-  센서.[^sensors-resume] 자동 밝기.
+- **측정.** 데스크톱이 절전 직전에 가속도계 사용을 중단하면 복귀 뒤에도 센서가 꺼져 있을 수 있다.
+  패치 0038은 runtime PM 상태가 active인 센서를 다시 켠다. [SAM-7 모듈 시험](test-results.ko.md#nixos)에서
+  복귀 뒤 가속도계가 다시 값을 보냈다. DKMS 패키지에는 이 패치가 없다.
+- **미확인.** 전체 패치를 적용해 빌드한 커널에서 복귀 뒤 화면 회전, 절전 뒤 다른 센서의 동작,[^sensors-resume]
+  커버 자세에 따른 방향 고정, 데스크톱의 회전 잠금, 자동 밝기.
 - **담당.** linux-surface의 SAM HID와 커널의 `hid-sensor-hub`. 규칙
   [`61-sp9-sensors.rules`](../userspace/platform/udev/rules.d/61-sp9-sensors.rules)와 iio-sensor-proxy
   (옵션 `sensors.enable`).

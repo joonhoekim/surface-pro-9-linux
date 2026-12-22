@@ -1,0 +1,83 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Joonhoe Kim <26rote@gmail.com>
+Date: Wed, 16 Dec 2026 21:35:16 +0900
+Subject: [PATCH] iio: hid-sensor-trigger: Power active sensors back up after
+ resume
+
+When the last user of a sensor goes away, runtime PM keeps the sensor on
+for the 3 s autosuspend delay. If the system suspends within that time,
+hid_sensor_suspend() powers the sensor off, but its runtime PM status
+stays active. On resume hid_sensor_set_power_work() does not power it
+up, because user_requested_state is 0. The next user then finds the
+device active, so the runtime resume callback is not called and the
+sensor stays off: reads time out and return 0, and an enabled buffer
+gets no samples.
+
+Desktops that release the accelerometer when they turn the display off
+on the way to suspend, and claim it again after resume, lose automatic
+screen rotation this way.
+
+Decide by the runtime PM status instead, and hold a reference so that
+the sensor cannot autosuspend while it is being powered up. If it has no
+user after resume, autosuspend powers it off again. Sensors that were
+never used are still not touched, as their status is suspended.
+
+user_requested_state has no other use, remove it.
+
+Fixes: ad7532cefd11 ("iio: hid-sensor-trigger: Don't touch sensors unless user space requests")
+Signed-off-by: Joonhoe Kim <26rote@gmail.com>
+---
+ drivers/iio/common/hid-sensors/hid-sensor-trigger.c | 11 +++++++----
+ include/linux/hid-sensor-hub.h                      |  1 -
+ 2 files changed, 7 insertions(+), 5 deletions(-)
+
+diff --git a/drivers/iio/common/hid-sensors/hid-sensor-trigger.c b/drivers/iio/common/hid-sensors/hid-sensor-trigger.c
+index 60808e243..e748672d6 100644
+--- a/drivers/iio/common/hid-sensors/hid-sensor-trigger.c
++++ b/drivers/iio/common/hid-sensors/hid-sensor-trigger.c
+@@ -160,10 +160,8 @@ int hid_sensor_power_state(struct hid_sensor_common *st, bool state)
+ 		pm_runtime_enable(&st->pdev->dev);
+ 
+ 	if (state) {
+-		atomic_inc(&st->user_requested_state);
+ 		ret = pm_runtime_resume_and_get(&st->pdev->dev);
+ 	} else {
+-		atomic_dec(&st->user_requested_state);
+ 		pm_runtime_use_autosuspend(&st->pdev->dev);
+ 		ret = pm_runtime_put_autosuspend(&st->pdev->dev);
+ 	}
+@@ -172,7 +170,6 @@ int hid_sensor_power_state(struct hid_sensor_common *st, bool state)
+ 
+ 	return 0;
+ #else
+-	atomic_set(&st->user_requested_state, state);
+ 	return _hid_sensor_power_state(st, state);
+ #endif
+ }
+@@ -199,7 +196,13 @@ static void hid_sensor_set_power_work(struct work_struct *work)
+ 	if (attrb->latency_ms > 0)
+ 		hid_sensor_set_report_latency(attrb, attrb->latency_ms);
+ 
+-	if (atomic_read(&attrb->user_requested_state))
++	/*
++	 * System suspend powers the sensor off without changing its runtime PM
++	 * status, so a sensor without users can still be active here.
++	 */
++	if (pm_runtime_get_if_active(&attrb->pdev->dev) > 0) {
+ 		_hid_sensor_power_state(attrb, true);
++		pm_runtime_put_autosuspend(&attrb->pdev->dev);
++	}
+ }
+ 
+diff --git a/include/linux/hid-sensor-hub.h b/include/linux/hid-sensor-hub.h
+index ab5cc8db3..a000baeb3 100644
+--- a/include/linux/hid-sensor-hub.h
++++ b/include/linux/hid-sensor-hub.h
+@@ -246,7 +246,6 @@ struct hid_sensor_common {
+ 	struct platform_device *pdev;
+ 	unsigned usage_id;
+ 	atomic_t data_ready;
+-	atomic_t user_requested_state;
+ 	atomic_t runtime_pm_enable;
+ 	int poll_interval;
+ 	int raw_hystersis;

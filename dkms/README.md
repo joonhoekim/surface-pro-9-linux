@@ -57,6 +57,9 @@ The per-module definitions are in [`modules/`](modules/). Not shipped, and why:
   `ipu-bridge`, which must not ship without the driver (the IPU6 would wait for the IR sensor), and 0030 in
   `intel-ipu6-isys`. The IR camera needs this repository's kernel. Without 0030 the packed and 8-bit formats
   still arrive truncated on linux-surface's kernel; libcamera uses the unpacked formats, so it is not affected.
+- **0038** (HID sensor resume) removes a field from `struct hid_sensor_common`. Replacing only
+  `hid-sensor-trigger` would leave other sensor drivers built against the old layout. Use the
+  [full kernel series](../kernel/README.md) for this fix.
 
 ## How the sources are made
 

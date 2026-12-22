@@ -641,8 +641,12 @@ Verdict: works.[^sensors-open] Tests: SAM-7 pass, DSP-4 pass.
   twice, because the hub reports on change, and iio-sensor-proxy takes it from the hub's reports through its
   buffer driver. Covering the light sensor drops it from 517–616 lux to 0.00–0.51 lux (DSP-4, through
   iio-sensor-proxy).
-- **Unverified.** Holding the orientation by cover posture and the rotation lock of a desktop. The sensors
-  after a suspend.[^sensors-resume] Automatic brightness.
+- **Measured.** When the desktop releases the accelerometer just before suspend, the sensor can stay
+  off after resume. Patch 0038 restores power to sensors that runtime PM still marks active. The
+  accelerometer reported samples again in [SAM-7 module tests](test-results.md#nixos). The DKMS
+  packages omit this patch.
+- **Unverified.** Screen rotation after resume with the full patched kernel, other sensors after
+  suspend,[^sensors-resume] cover posture, desktop rotation lock and automatic brightness.
 - **Responsible.** linux-surface's SAM HID and the kernel's `hid-sensor-hub`; the rule
   [`61-sp9-sensors.rules`](../userspace/platform/udev/rules.d/61-sp9-sensors.rules) and iio-sensor-proxy
   (option `sensors.enable`).
